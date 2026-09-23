@@ -1,0 +1,13 @@
+fig4c_lambda100.{pdf,png} -- relative task-1 test-error advantage over uniform at FIXED lambda = 100 x lambda_0 (lambda_0 = 1e-2 tr(X2^T X2)/D, the lambda of the main experiments): (eps1_unif - eps1_score)/eps1_unif, for soft reweighting (beta = 1; labelled 'reweighting'; uniform reference = unweighted full set) and hard selection at B = 70/50/30 % (reference = uniform-at-B, one random subset per pair, seed = pair index). Bars = mean over the 50 pairs; error bars (#404040) = 95% confidence interval of the mean (t-based, resampling unit = task pair). Positive = the score rule forgets less than uniform at the same lambda. The task-2 penalty at the same lambda, (eps2_score - eps2_unif)/eps2_unif, is listed below (not drawn): a large positive penalty means the eps1 advantage is partly underfitting of task 2.
+Conventions: 50 random-class CIFAR-100 pairs, DINO ViT-B/16 features; single shared 5-neuron head; W1 ridge 1e-3 tr(X1^T X1)/D; anchored task-2 ridge (X^T diag(w) X + lambda I) V = X^T diag(w) Y + lambda V1 swept over lambda/lambda_0 in [1e6, 1e-3] (8/decade) plus exact lambda = inf / 0 brackets, lambda_0 = 1e-2 tr(X2^T X2)/D on the full task-2 train set; reweight = raw-score power weights w ~ score^beta (sum N); selection = top-k by percentile rank vs uniform-at-B (one random subset per pair, seed = pair index). Colors: novelty #0072B2, residual #D55E00, uniform #7F7F7F.
+
+Bar heights (eps1 advantage) and eps2 penalty, mean +- 95% CI half-width (n = 50):
+  reweighting        novelty     +0.0412 +- 0.0035     +0.0105 +- 0.0015
+  B = 70%            novelty     +0.1466 +- 0.0195     +0.0750 +- 0.0154
+  B = 50%            novelty     +0.2182 +- 0.0285     +0.2230 +- 0.0575
+  B = 30%            novelty     +0.2621 +- 0.0338     +0.4990 +- 0.1263
+  reweighting        residual    -0.1049 +- 0.0119     +0.0064 +- 0.0055
+  B = 70%            residual    -0.1417 +- 0.0156     +0.0297 +- 0.0257
+  B = 50%            residual    -0.2263 +- 0.0257     +0.1226 +- 0.0485
+  B = 30%            residual    -0.3288 +- 0.0406     +0.2992 +- 0.0917
+Colors: one shade per group from the seaborn palettes novelty: crest ['#6db290', '#44948f', '#24768b', '#215584'], residual: flare ['#e77e63', '#d64f5f', '#aa3a6e', '#7a2e70'] (groups left to right); legend patches use the middle shade.

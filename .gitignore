@@ -1,0 +1,8 @@
+data/*
+!data/.gitkeep
+cache/*
+!cache/.gitkeep
+figs_all/
+.DS_Store
+__pycache__/
+*.pyc

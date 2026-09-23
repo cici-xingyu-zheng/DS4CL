@@ -1,0 +1,67 @@
+# ============================================================
+# Default experiment configuration
+# ============================================================
+# Override any field via CLI: python script.py --config default.yaml --budget 0.5
+
+# --- Paths ---
+paths:
+  data_dir: "./data"                    # CIFAR-100 download location
+  feature_cache: "./cache/dino_features.pt"  # Cached backbone features
+  results_dir: "./results"
+  figures_dir: "./figures"
+
+# --- Backbone ---
+backbone:
+  model_name: "vit_base_patch16_224"    # timm model name
+  pretrained: true
+  # Feature dim is 768 for ViT-B/16
+
+# --- Task structure ---
+task:
+  classes_per_task: 5                   # Number of fine classes per task (1 superclass)
+  # Readout configuration: "disjoint", "partial_overlap", "full_overlap"
+  readout_config: "disjoint"
+  # For partial_overlap: how many classes are shared between tasks
+  n_shared_classes: 5
+  # Use all 190 unordered superclass pairs
+  all_superclass_pairs: true
+
+# --- Subspace analysis ---
+subspace:
+  # PCA rank for projectors P_parallel and P_perp
+  # Will also sweep: [10, 20, 50, 100, 200]
+  pca_rank: 50
+  pca_rank_sweep: [10, 20, 50, 100, 200]
+
+# --- Data selection ---
+selection:
+  # Budget fractions to sweep
+  budget_fractions: [0.05, 0.1, 0.2, 0.3, 0.5, 0.7, 1.0]
+  # Two-phase beta sweep (fraction of budget for Phase 1 = Score D)
+  beta_sweep: [0.0, 0.2, 0.4, 0.6, 0.8, 1.0]
+  # Scoring methods to compare
+  methods: ["random", "score_a", "score_b", "score_c", "score_d", "score_a_norm", "score_c_norm", "score_d_norm", "two_phase"]
+
+# --- Training ---
+training:
+  # Use pseudo-inverse (exact, instant) or gradient descent
+  method: "pseudo_inverse"    # or "gradient_descent"
+  # GD params (only used if method == "gradient_descent")
+  lr: 0.01
+  epochs: 100
+  batch_size: 256
+  # Loss function
+  loss: "mse"                 # matches theory; can also try "cross_entropy"
+
+# --- Evaluation ---
+evaluation:
+  n_seeds: 5                  # Random seeds per condition
+  # What to measure
+  metrics: ["task1_loss", "task2_loss", "retention", "transfer", "joint_J"]
+
+# --- Plotting ---
+plotting:
+  style: "seaborn-v0_8-darkgrid"
+  figsize: [14, 4]            # For multi-panel figures
+  colormap: "PRGn"            # For regime-dependent plots
+  dpi: 150
