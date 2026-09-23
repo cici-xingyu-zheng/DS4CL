@@ -3,8 +3,8 @@
 Trade-off plot: eps1 (task-1 test loss) vs eps2 (task-2 test loss) along the
 anchored lambda sweep, soft reweighting at beta = 1.
 
-Uses a DENSE lambda grid (lambda/lambda_0 from 1e6 down to 1e-3, 8 points per
-decade) so the curve is covered evenly all the way to W1; the grid is computed
+Uses a DENSE lambda grid (lambda from 1e4 down to 1e-5 x tr(X2^T X2)/D, 8 points
+per decade) so the curve is covered evenly all the way to W1; the grid is computed
 for all 50 random pairs once and cached in results/reweight/tradeoff_dense.csv.
 Conventions match run_reweight_sweep.py defaults: single shared 5-neuron head,
 W1 ridge 1e-3 tr(X1^T X1)/D, raw-score power weights.
@@ -12,11 +12,11 @@ W1 ridge 1e-3 tr(X1^T X1)/D, raw-score power weights.
 Two figures, square panels, 2 x 3 pairs each:
   reweight_tradeoff_rho   six pairs spanning the rho_a range (quantiles 0..1)
   reweight_tradeoff_gap   the six pairs with the largest novelty-vs-uniform
-                          eps1 advantage at the Fig-4a operating point lambda_0
+                          eps1 advantage at the default lambda
 
 Markers: black star = lambda -> inf (W1, shared by all rules); open circle =
-lambda -> 0 (weighted LS); filled diamond = lambda_0 (the fixed lambda of the
-main sweep). The inset zooms on the largest matched-eps2 gap inside
+lambda -> 0 (weighted LS); filled diamond = the default lambda
+1e-2 tr(X2^T X2)/D (the fixed lambda of the main sweep). The inset zooms on the largest matched-eps2 gap inside
 u in [0.1, 0.6].
 
 Usage:
@@ -180,7 +180,7 @@ def make_figure(df, picks, stem, suptitle):
     handles = [Line2D([], [], color=COLORS[r], lw=2, label=RULE_LABEL[r]) for r in RULE_ORDER]
     handles += [
         Line2D([], [], marker="*", color="black", ls="none", ms=10, label=r"$\lambda\to\infty$ ($W_1$)"),
-        Line2D([], [], marker="D", color="0.5", mec="black", ls="none", ms=6, label=r"$\lambda=\lambda_0$ (Fig 4a)"),
+        Line2D([], [], marker="D", color="0.5", mec="black", ls="none", ms=6, label=r"default $\lambda$"),
         Line2D([], [], marker="o", mfc="white", mec="black", mew=1.4, ls="none", ms=7,
                label=r"$\lambda\to 0$ (weighted LS)"),
     ]
@@ -205,14 +205,14 @@ def main():
     pairs = list(per.index)
     adv_nov = pd.Series({p: adv_at_lambda0(df, p, "novelty") for p in pairs})
     adv_res = pd.Series({p: adv_at_lambda0(df, p, "residual") for p in pairs})
-    tab = pd.DataFrame({"rho_a": per, "nov_adv_lambda0": adv_nov, "res_adv_lambda0": adv_res})
+    tab = pd.DataFrame({"rho_a": per, "nov_adv": adv_nov, "res_adv": adv_res})
     tab = tab.sort_values("rho_a")
-    print("per-pair rho_a and eps1 advantage over uniform at lambda_0 (reweight beta=1):")
+    print("per-pair rho_a and eps1 advantage over uniform at the default lambda (reweight beta=1):")
     print(tab.to_string(float_format=lambda v: f"{v:+.3f}"))
 
     def subtitle(p):
         return (f"{p}   " + r"$\hat\rho_a$" + f" = {per[p]:.3f}" + "\n"
-                + r"novelty adv. at $\lambda_0$: " + f"{adv_nov[p]:+.1%}")
+                + r"novelty adv. at default $\lambda$: " + f"{adv_nov[p]:+.1%}")
 
     # Figure 1: six pairs spanning rho_a (quantiles 0, .2, .4, .6, .8, 1)
     picks, used = [], set()
@@ -224,12 +224,12 @@ def main():
         picks.append((p, subtitle(p)))
     make_figure(df, picks, "reweight_tradeoff_rho",
                 r"Soft reweighting, $\beta=1$: six pairs spanning $\hat\rho_a$ "
-                r"($\lambda/\lambda_0\in[10^{6},10^{-3}]$, 8 pts/decade)")
+                r"($\lambda$ over 9 decades, 8 pts/decade)")
 
-    # Figure 2: six pairs with the largest novelty advantage at lambda_0
+    # Figure 2: six pairs with the largest novelty advantage at the default lambda
     top = adv_nov.sort_values(ascending=False).index[:6]
     make_figure(df, [(p, subtitle(p)) for p in top], "reweight_tradeoff_gap",
-                r"Soft reweighting, $\beta=1$: six pairs with the largest novelty gap at $\lambda_0$")
+                r"Soft reweighting, $\beta=1$: six pairs with the largest novelty gap at default $\lambda$")
 
 
 if __name__ == "__main__":

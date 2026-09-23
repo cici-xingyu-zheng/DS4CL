@@ -50,7 +50,7 @@ from .trajectory import flow_spectrum
 BETAS = [1.0, 2.0, 4.0]
 # lambda / lambda_ref, high -> low. Dense grid: 8 points per decade from 1e6 down to
 # 1e-3. The original 25-point grid [1e3, 1e-3] left u in (~0.16, 1) of the trade-off
-# curve with no sample (lambda/lambda_0 = 1e3 already sits at u ~ 0.1-0.16), so the
+# curve with no sample (lambda/lambda_ref = 1e3 already sits at u ~ 0.1-0.16), so the
 # matched-eps2 gap there was pure linear interpolation to the W1 endpoint.
 LAM_RATIOS = np.logspace(6.0, -3.0, 73)
 U_GRID = np.linspace(0.0, 1.0, 41)

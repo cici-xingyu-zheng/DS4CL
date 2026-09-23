@@ -51,7 +51,8 @@ gradient-flow fixed point, which would be the $\lambda \to 0$ least-squares
 solution.
 
 **The $\lambda$ schedule is fixed, not adaptive.**
-$\lambda_0 = 10^{-2}\,\mathrm{tr}(X_2^\top X_2)/D$ is computed **once per pair on
+The default
+$\lambda = 10^{-2}\,\mathrm{tr}(X_2^\top X_2)/D$ is computed **once per pair on
 the full Task 2 training features** and reused for every budget, method and
 seed. It is *not* recomputed per selected subset, so every method is compared
 at equal $\lambda$.
@@ -68,8 +69,9 @@ top-$k$ samples by score ($k = B N$) with equal weight.
 
 **Matched-$\epsilon_2$ comparison.** Comparing rules at one $\lambda$ confounds
 forgetting with how much Task 2 was learned. Instead each rule is swept over the
-full $\lambda$ grid (73 points from $10^{6}$ down to $10^{-3}$ times
-$\lambda_0$, plus exact $\infty$ and $0$), reduced to its monotone branch, and
+full $\lambda$ grid (73 log-spaced values from $10^{4}$ down to $10^{-5}$ times
+$\mathrm{tr}(X_2^\top X_2)/D$, bracketed by the exact limits $\lambda \to \infty$
+and $\lambda \to 0$), reduced to its monotone branch, and
 compared to uniform **at equal Task 2 test error**:
 
 $$G(\epsilon_2) = \epsilon_1^{\rm unif}(\epsilon_2) - \epsilon_1^{\rm rule}(\epsilon_2), \qquad G_{\rm rel} = G / \epsilon_1^{\rm unif}$$
@@ -80,7 +82,7 @@ uniform at the same Task 2 performance.
 
 **Conventions of the shipped experiment** (`scripts/run_reweight_sweep.py`):
 50 random 5-class CIFAR-100 pairs, a single shared 5-neuron head, Task 1 ridge
-$10^{-3}\,\mathrm{tr}(X_1^\top X_1)/D$, $\lambda_{\rm ref} = \lambda_0$, and
+$10^{-3}\,\mathrm{tr}(X_1^\top X_1)/D$, fixed-$\lambda$ results at the default $\lambda$, and
 hard budgets $B \in \{0.7, 0.5, 0.3\}$.
 
 ## Reproducing the results
@@ -157,8 +159,11 @@ Despite the names `load_dino_backbone` and `dino_features.pt`, these are
 python -m src.backbone --output cache/dino_features.pt
 ```
 
-**Step 2: sweeps.** Each sweep is the anchored ridge solve over 73 values of
-$\lambda/\lambda_0$ from $10^6$ down to $10^{-3}$, plus exact $\lambda = \infty$ / $0$.
+**Step 2: sweeps.** Each sweep is the anchored ridge solve over 73 log-spaced
+values of $\lambda$ from $10^{4}$ down to $10^{-5}$ times $\mathrm{tr}(X_2^\top X_2)/D$
+(8 per decade), bracketed by the exact limits $\lambda \to \infty$ (the head stays
+at $W_1$) and $\lambda \to 0$ (the gradient-flow fixed point: least squares on the
+Task 2 row space, $W_1$ elsewhere).
 
 ```bash
 python scripts/run_reweight_sweep.py    # ~7 min;  -> results/reweight/lambda_sweep.csv
@@ -182,7 +187,7 @@ python scripts/plot_selection_gap.py
 # Figure 4
 python scripts/make_fig4.py --pair randpair_s2   # fig4a, fig4b, fig4c
 python scripts/make_fig4.py --alts               # fig4a_alt1..11 (alternative pairs for panel a)
-python scripts/make_fig4.py --lambdas            # fig4c_lambda{100,10,1,0p1,0p01}
+python scripts/make_fig4.py --lambdas            # fig4c_lambda{100,10,1,0p1,0p01}: 100x .. 0.01x the default lambda
 ```
 
 Step 3 takes about 2 minutes. The committed `results/` already holds the Step 2

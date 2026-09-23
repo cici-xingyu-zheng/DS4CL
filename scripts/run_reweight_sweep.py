@@ -20,7 +20,7 @@ Every run is the anchored solve
     min_W sum_i w_i ||W phi(x_i) - y_i||^2 + lambda ||W - W1||_F^2
 swept over lambda / lambda_ref at 73 log-spaced points from 1e6 to 1e-3 (8 per
 decade; see LAM_RATIOS in src/reweight.py) and bracketed by the endpoints lambda -> inf (W1) and lambda -> 0 (weighted LS).
-lambda_ref is the FIXED-schedule lambda_0 of the main sweep: computed once per
+lambda_ref is the FIXED-schedule default lambda of the main sweep: computed once per
 pair on the full task-2 training features (1e-2 * tr(X2.T X2) / D) and shared
 by every rule / beta / budget. eps1, eps2 are the task-1 / task-2 TEST MSEs.
 
@@ -54,7 +54,7 @@ from src.reweight import (
 )
 from src.training import _adaptive_reg
 from src.plot_utils import SCORE_RULES
-from run_sweep_exp1 import prepare_pair_context, _as_single_head   # same lambda_0 / scores code as exp1
+from run_sweep_exp1 import prepare_pair_context, _as_single_head   # same default lambda / scores code as exp1
 
 N_PAIRS = 50
 BUDGETS = [0.7, 0.5, 0.3]

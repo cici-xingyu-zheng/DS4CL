@@ -25,6 +25,19 @@ RULES = ["novelty", "residual"]
 U_WINDOW = (0.1, 0.6)     # scalar summary window (avoids the noisy left edge and pinned right end)
 
 
+def lam_ascii(lam_ratio):
+    """lam_ratio (multiple of the default lambda 1e-2 tr(X2^T X2)/D) as plain text."""
+    return "%g tr(X2^T X2)/D" % (1e-2 * lam_ratio)
+
+
+def lam_tex(lam_ratio):
+    """lam_ratio as a mathtext label, e.g. 0.1 -> lambda = 10^-3 tr(X2^T X2)/D."""
+    m = 1e-2 * lam_ratio
+    k = int(round(np.log10(m)))
+    coef = ("" if k == 0 else r"10^{%d}\," % k) if np.isclose(m, 10.0 ** k) else r"%g\," % m
+    return r"$\lambda = " + coef + r"\mathrm{tr}(X_2^\top X_2)/D$"
+
+
 def load_sweep(path=SWEEP_CSV) -> pd.DataFrame:
     df = pd.read_csv(path)
     df["lam_ratio"] = df["lam_ratio"].astype(float)

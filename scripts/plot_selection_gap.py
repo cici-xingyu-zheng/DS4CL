@@ -292,8 +292,8 @@ def main():
         "CIFAR-100 pairs (DINO ViT-B/16), one panel per budget B in {70, 50, 30} %.",
         "Per (pair, B, rule): score run = top-k task-2 train samples by percentile rank of the score, k = int(B N); "
         "reference = uniform random subset of size k with ONE fixed seed per pair (seed = pair index). Anchored ridge "
-        "(X_sel^T X_sel + lambda I) V = X_sel^T Y_sel + lambda V1 swept over lambda/lambda_0 in [1e6, 1e-3] (8/decade) plus "
-        "exact lambda = inf / 0 brackets, with the PAIR-LEVEL lambda_0 = 1e-2 tr(X2_full^T X2_full)/D for every rule. "
+        "(X_sel^T X_sel + lambda I) V = X_sel^T Y_sel + lambda V1 swept over lambda = 1e4 .. 1e-5 x tr(X2_full^T X2_full)/D (8/decade) plus "
+        "exact lambda = inf / 0 brackets, with the same PAIR-LEVEL grid for every rule. "
         "Single shared 5-neuron head; W1 ridge 1e-3 tr(X1^T X1)/D.",
         "y = G_rel = (eps1_unif@B - eps1_score)/eps1_unif@B at matched task-2 test loss (monotone-branch trim, overlap "
         "with 1e-9 relative tolerance, uniform-at-B's eps1 interpolated at the score run's eps2); x = u from "

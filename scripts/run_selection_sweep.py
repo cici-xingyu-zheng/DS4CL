@@ -16,7 +16,7 @@ Seed-sensitivity block: for the first SENS_N_PAIRS pairs, uniform-at-B at
 B = 0.3 is repeated with seeds SENS_SEEDS.
 
 Same conventions as run_reweight_sweep.py defaults: single shared 5-neuron
-head, W1 ridge 1e-3 tr(X1^T X1)/D, lambda_ref = lambda_0.
+head, W1 ridge 1e-3 tr(X1^T X1)/D, lambda_ref = 1e-2 tr(X2^T X2)/D.
 
 Output: results/reweight/selection_sweep.csv (nothing from the reweighting
 analysis is touched).

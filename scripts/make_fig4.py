@@ -12,7 +12,7 @@ Paper Fig. 4 panels (new files; nothing existing is overwritten):
              and selection B = 70% (solid), colour = rule, mean + 95% CI band
              (t-based, resampling unit = task pair), no per-pair lines; shared
              u_lo = 0.150 shading; y-limits fit the B = 70% curves.
-  fig4c  fixed-lambda (lambda/lambda_0 = 1) grouped bars of the eps1
+  fig4c  fixed-lambda (default lambda) grouped bars of the eps1
              advantage over uniform, groups reweight (beta = 1), B = 70/50/30 %,
              bars novelty / residual, 95% CI error bars in #404040, no outlines.
 
@@ -40,7 +40,7 @@ from matplotlib.patches import Patch
 
 from src.reweight import U_GRID
 from src.plot_utils import COLORS, RULE_LABEL, setup_rcparams
-from reweight_common import (out_dirs, load_sweep, run_slice, gap_grid, mean_band, scalar_band, window_scalar,
+from reweight_common import (out_dirs, lam_ascii, lam_tex, load_sweep, run_slice, gap_grid, mean_band, scalar_band, window_scalar,
                              RULES, U_WINDOW, save_both, BAND_LABEL)
 import plot_reweight_tradeoff as tr
 import plot_selection_gap as sg
@@ -69,8 +69,8 @@ def write_caption(stem, lines):
 
 CONV = ("Conventions: 50 random-class CIFAR-100 pairs, DINO ViT-B/16 features; single shared 5-neuron head; "
         "W1 ridge 1e-3 tr(X1^T X1)/D; anchored task-2 ridge (X^T diag(w) X + lambda I) V = X^T diag(w) Y + lambda V1 "
-        "swept over lambda/lambda_0 in [1e6, 1e-3] (8/decade) plus exact lambda = inf / 0 brackets, "
-        "lambda_0 = 1e-2 tr(X2^T X2)/D on the full task-2 train set; reweight = raw-score power weights "
+        "swept over lambda = 1e4 .. 1e-5 x tr(X2^T X2)/D (8/decade) plus exact lambda = inf / 0 brackets; "
+        "fixed-lambda results use the default lambda = 1e-2 tr(X2^T X2)/D on the full task-2 train set; reweight = raw-score power weights "
         "w ~ score^beta (sum N); selection = top-k by percentile rank vs uniform-at-B (one random subset per pair, "
         "seed = pair index). Colors: novelty #0072B2, residual #D55E00, uniform #7F7F7F.")
 
@@ -139,17 +139,17 @@ def fig4a(pair, stem="fig4a", why=None):
         "every rule), and end at their own filled circle (lambda -> 0: the weighted least-squares fit, which differs "
         "between rules because the problem is overdetermined, N = 2500 > D = 768). Inset (white): zoom on the largest "
         "matched-eps2 gap inside u in [0.1, 0.6]. "
-        f"Relative eps1 advantage over uniform at the fixed lambda_0 of the main experiments: novelty {adv['novelty']:+.4f}, "
+        f"Relative eps1 advantage over uniform at the default lambda (fixed in the main experiments): novelty {adv['novelty']:+.4f}, "
         f"residual {adv['residual']:+.4f} (not marked on the panel).",
         CONV,
     ])
-    print(f"{stem}: pair {pair}, rho_a {per[pair]:.3f}, rho_b {rho_b:.3f}, novelty adv at lambda_0 {adv['novelty']:+.4f}, "
+    print(f"{stem}: pair {pair}, rho_a {per[pair]:.3f}, rho_b {rho_b:.3f}, novelty adv at default lambda {adv['novelty']:+.4f}, "
           f"residual {adv['residual']:+.4f}")
 
 
 def fig4a_alts():
     """Every pair shown in reweight_tradeoff_rho (six rho_a quantiles) and
-    reweight_tradeoff_gap (six largest novelty advantages at lambda_0), in that
+    reweight_tradeoff_gap (six largest novelty advantages at the default lambda), in that
     order, without duplicates, rendered in the fig4a style as fig4a_alt<i>."""
     df = tr.load_dense(False)
     per = df.groupby("pair_name").rho_a.first()
@@ -165,10 +165,10 @@ def fig4a_alts():
     for p in adv_nov.sort_values(ascending=False).index[:6]:
         if p not in used:
             used.add(p)
-            picks.append((p, "reweight_tradeoff_gap: among the six largest novelty advantages at lambda_0"))
+            picks.append((p, "reweight_tradeoff_gap: among the six largest novelty advantages at the default lambda"))
         else:
             picks[[x[0] for x in picks].index(p)] = (p, picks[[x[0] for x in picks].index(p)][1]
-                                                     + "; also among the six largest novelty advantages at lambda_0")
+                                                     + "; also among the six largest novelty advantages at the default lambda")
     print(f"alt panels: {len(picks)} distinct pairs")
     for i, (p, why) in enumerate(picks, start=1):
         fig4a(p, stem=f"fig4a_alt{i}", why=why)
@@ -316,13 +316,13 @@ def fig4c(lam_ratio=1.0, stem="fig4c", flat=False, metric="eps1"):
     fig, ax = plt.subplots(figsize=(H + 1.2, H))
     width = 0.36
     xs = np.arange(len(GROUPS))
-    # at the operating point say just "lambda"; the off-ratio variants still
-    # need lambda_0 to state what they are a multiple of
-    lam_txt = r"$\lambda$" if lam_ratio == 1.0 else (r"$\lambda = %g\,\lambda_0$" % lam_ratio)
+    # at the default lambda say just "lambda"; the other variants state its value
+    lam_txt = r"$\lambda$" if lam_ratio == 1.0 else lam_tex(lam_ratio)
     _what = ("relative task-1 test-error advantage over uniform" if metric == "eps1"
              else "relative task-2 test-error PENALTY vs uniform, (eps2_score - eps2_unif)/eps2_unif")
     lines = [f"{stem}.{{pdf,png}} -- {_what} at FIXED lambda = "
-             f"{lam_ratio:g} x lambda_0 (lambda_0 = 1e-2 tr(X2^T X2)/D, the lambda of the main experiments): "
+             f"{lam_ascii(lam_ratio)} (" + ("the default lambda of the main experiments" if lam_ratio == 1.0
+                                     else f"{lam_ratio:g} x the default lambda of the main experiments") + "): "
              "(eps1_unif - eps1_score)/eps1_unif, for soft reweighting (beta = 1; labelled 'reweighting'; uniform "
              "reference = unweighted full set) and hard selection at B = 70/50/30 % (reference = uniform-at-B, one random "
              "subset per pair, seed = pair index). Bars = mean over the 50 pairs; error bars (#404040) = 95% confidence "
@@ -330,7 +330,7 @@ def fig4c(lam_ratio=1.0, stem="fig4c", flat=False, metric="eps1"):
              "uniform at the same lambda. The task-2 penalty at the same lambda, (eps2_score - eps2_unif)/eps2_unif, is "
              "listed below (not drawn): a large positive penalty means the eps1 advantage is partly underfitting of task 2.",
              CONV, "", "Bar heights (eps1 advantage) and eps2 penalty, mean +- 95% CI half-width (n = 50):"]
-    print(f"{stem}: lambda/lambda_0 = {lam_ratio:g}, 95% CI (t, n = {n})")
+    print(f"{stem}: lambda = {lam_ascii(lam_ratio)}, 95% CI (t, n = {n})")
     print(f"  {'group':18s} {'rule':9s} {'eps1 advantage':>20s} {'eps2 penalty':>20s}")
     cols = {r: group_colors(r, len(GROUPS), flat) for r in RULES}
     for j, rule in enumerate(RULES):
@@ -376,7 +376,7 @@ def main():
     ap.add_argument("--alts", action="store_true",
                     help="only render the fig4a_alt<i> panels (pairs of reweight_tradeoff_rho + _gap)")
     ap.add_argument("--lambdas", action="store_true",
-                    help="only render fig4c_lambda<x> for lambda/lambda_0 in {100, 10, 1, 0.1, 0.01}")
+                    help="only render fig4c_lambda<x> for lambda in {1, 0.1, 0.01, 1e-3, 1e-4} x tr(X2^T X2)/D")
     ap.add_argument("--flat", action="store_true", help="4c: flat rule colours instead of flare/crest shades")
     args = ap.parse_args()
     setup_rcparams()
