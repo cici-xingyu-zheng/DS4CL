@@ -6,8 +6,7 @@ frozen representation.
 Two tasks are learned in sequence and share one feature space and one linear
 readout. Task 2 training samples are either **selected** (keep a budgeted top-k)
 or **reweighted** (weight every sample by its score), and we measure what that
-costs Task 1. The question the code is built to answer is not "does selection
-help" but "at the same Task 2 error, which rule forgets less".
+costs Task 1.
 
 Task pairs are characterised by two scalars from the structured task model:
 
@@ -30,11 +29,6 @@ Two rules, plus a `random` baseline. `src/scores.py` returns exactly these.
 $R$ is the Task 1 residual covariance and $P_\perp$ projects onto the complement
 of the Task 1 training subspace.
 
-**The normalization is the definition, not a variant.** Undivided, both
-quantities grow with $\|\phi(x)\|$, so large-norm samples rank high regardless
-of direction. Dividing by $\|\phi(x)\|^2$ isolates direction, which is what the
-theory's isotropic-latent assumption describes.
-
 ## The anchored solve
 
 `src/training.py::train_sequential(W1, X2, Y2, ridge_lambda)` is an **anchored**
@@ -45,17 +39,12 @@ $$(X_2^\top X_2 + \lambda I)\, V = X_2^\top Y_2 + \lambda V_1, \qquad V = W_2^\t
 **Backward-Euler reading.** The solve is exactly one implicit-Euler step of the
 Task 2 gradient flow $\dot V = -(GV - H)$, with $G = X_2^\top X_2$ and
 $H = X_2^\top Y_2$, started at $V_1$ with step
-$h = 1/\lambda$. Verified to relative Frobenius error 3.4e-13 in float64. So the
-experiments sit at a finite-time, early-stopped operating point, *not* at the
-gradient-flow fixed point, which would be the $\lambda \to 0$ least-squares
-solution.
+$h = 1/\lambda$. Verified to relative Frobenius error 3.4e-13 in float64.
 
-**The $\lambda$ schedule is fixed, not adaptive.**
-The default
-$\lambda = 10^{-2}\,\mathrm{tr}(X_2^\top X_2)/D$ is computed **once per pair on
-the full Task 2 training features** and reused for every budget, method and
-seed. It is *not* recomputed per selected subset, so every method is compared
-at equal $\lambda$.
+**$\lambda$ schedule.** The default
+$\lambda = 10^{-2}\,\mathrm{tr}(X_2^\top X_2)/D$ is computed once per pair on
+the full Task 2 training features and reused for every budget, method and
+seed.
 
 ## Reweighting vs hard selection
 
@@ -67,9 +56,8 @@ $$(X^\top \mathrm{diag}(\sigma) X + \lambda I)\, V = X^\top \mathrm{diag}(\sigma
 Uniform is $\sigma_i \equiv 1$. Hard selection at budget $B$ instead keeps the
 top-$k$ samples by score ($k = B N$) with equal weight.
 
-**Matched-$\epsilon_2$ comparison.** Comparing rules at one $\lambda$ confounds
-forgetting with how much Task 2 was learned. Instead each rule is swept over the
-full $\lambda$ grid (73 log-spaced values from $10^{4}$ down to $10^{-5}$ times
+**Matched-$\epsilon_2$ comparison.** Each rule is swept over the full $\lambda$
+grid (73 log-spaced values from $10^{4}$ down to $10^{-5}$ times
 $\mathrm{tr}(X_2^\top X_2)/D$, bracketed by the exact limits $\lambda \to \infty$
 and $\lambda \to 0$), reduced to its monotone branch, and
 compared to uniform **at equal Task 2 test error**:
@@ -133,9 +121,7 @@ coupled at feature correlation $\rho_a$; the readouts are coupled at $\rho_b$.
 
 Losses are evaluated as exact population quantities given the training
 covariance; there is no test-set sampling. Fig. 2 panels a, e, f and all of
-Fig. 1 are closed-form (Fig. 1 is grid quadrature, no sampling). Fig. 2 uses a
-small $N_s$ on purpose, and Fig. 3 a large one; the reason is in the comment
-block at the top of section 1 of each script.
+Fig. 1 are closed-form (Fig. 1 is grid quadrature, no sampling).
 
 ### CIFAR-100 experiments (Figure 4)
 
