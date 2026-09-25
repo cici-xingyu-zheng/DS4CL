@@ -130,7 +130,9 @@ Setting: 50 random task pairs (`generate_random_pairs(seed=0)`, named
 fine classes, so each task has 2,500 training and 500 test images. Features are
 the 768-d CLS embedding of a frozen ViT-B/16.
 The two tasks share one 5-neuron linear head. Scores are computed on task-2
-training features, and eps1 / eps2 are task-1 / task-2 test MSE.
+training features, and eps1 / eps2 are task-1 / task-2 test MSE. The task-1
+subspace (for novelty, $\rho_a$ and $\rho_b$) is the top $k = 20$ principal
+components of the task-1 training features.
 
 **Step 1: features (once).** This downloads CIFAR-100 (~170 MB) into `data/` and
 the pretrained ViT weights from Hugging Face. It needs a GPU (CUDA or Apple
@@ -172,7 +174,7 @@ python scripts/plot_selection_gap.py
 
 # Figure 4
 python scripts/make_fig4.py --pair randpair_s2   # fig4a, fig4b, fig4c
-python scripts/make_fig4.py --alts               # fig4a_alt1..11 (alternative pairs for panel a)
+python scripts/make_fig4.py --alts               # fig4a_alt1..12 (alternative pairs for panel a)
 python scripts/make_fig4.py --lambdas            # fig4c_lambda{100,10,1,0p1,0p01}: 100x .. 0.01x the default lambda
 ```
 

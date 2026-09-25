@@ -72,7 +72,7 @@ from src.evaluation import evaluate_continual
 DEFAULT_METHODS = ["random", "residual", "novelty"]
 DEFAULT_BUDGETS = [0.1, 0.2, 0.3, 0.5, 0.7, 0.9, 1.0]
 DEFAULT_N_SEEDS = 5
-DEFAULT_PCA_RANK = 50
+DEFAULT_PCA_RANK = 20
 RHO_A_THRESHOLD = 0.3
 
 CSV_COLUMNS: List[str] = [

@@ -30,7 +30,7 @@ task:
 subspace:
   # PCA rank for projectors P_parallel and P_perp
   # Will also sweep: [10, 20, 50, 100, 200]
-  pca_rank: 50
+  pca_rank: 20
   pca_rank_sweep: [10, 20, 50, 100, 200]
 
 # --- Data selection ---

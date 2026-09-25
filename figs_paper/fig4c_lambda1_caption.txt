@@ -2,10 +2,10 @@ fig4c_lambda1.{pdf,png} -- relative task-1 test-error advantage over uniform at 
 Conventions: 50 random-class CIFAR-100 pairs, DINO ViT-B/16 features; single shared 5-neuron head; W1 ridge 1e-3 tr(X1^T X1)/D; anchored task-2 ridge (X^T diag(w) X + lambda I) V = X^T diag(w) Y + lambda V1 swept over lambda = 1e4 .. 1e-5 x tr(X2^T X2)/D (8/decade) plus exact lambda = inf / 0 brackets; fixed-lambda results use the default lambda = 1e-2 tr(X2^T X2)/D on the full task-2 train set; reweight = raw-score power weights w ~ score^beta (sum N); selection = top-k by percentile rank vs uniform-at-B (one random subset per pair, seed = pair index). Colors: novelty #0072B2, residual #D55E00, uniform #7F7F7F.
 
 Bar heights (eps1 advantage) and eps2 penalty, mean +- 95% CI half-width (n = 50):
-  reweighting        novelty     +0.0158 +- 0.0029     -0.0222 +- 0.0030
-  B = 70%            novelty     +0.0716 +- 0.0184     -0.0030 +- 0.0158
-  B = 50%            novelty     +0.1410 +- 0.0206     +0.0550 +- 0.0309
-  B = 30%            novelty     +0.2667 +- 0.0244     +0.1923 +- 0.0798
+  reweighting        novelty     +0.0112 +- 0.0024     -0.0181 +- 0.0024
+  B = 70%            novelty     +0.0625 +- 0.0173     -0.0064 +- 0.0151
+  B = 50%            novelty     +0.1209 +- 0.0202     +0.0420 +- 0.0239
+  B = 30%            novelty     +0.2289 +- 0.0271     +0.1569 +- 0.0982
   reweighting        residual    -0.0623 +- 0.0111     +0.0108 +- 0.0082
   B = 70%            residual    -0.1175 +- 0.0191     +0.0779 +- 0.0458
   B = 50%            residual    -0.1194 +- 0.0244     +0.1693 +- 0.0618

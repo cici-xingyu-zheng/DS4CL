@@ -110,7 +110,8 @@ def estimate_rho_b(
     """Estimate readout correlation rho_b on the shared representation subspace.
     
     Projects both classification heads onto the shared subspace and
-    measures their cosine similarity.
+    takes sqrt(2) times their cosine similarity (the raw cosine is low by
+    a factor 1/sqrt(2)).
     
     Args:
         W1: [C, D] Task 1 classification head (trained independently)
@@ -118,7 +119,7 @@ def estimate_rho_b(
         V_shared: [D, k] shared subspace directions
     
     Returns:
-        rho_b: Readout correlation (scalar in [-1, 1])
+        rho_b: Readout correlation (sqrt(2) * cosine)
     """
 
     W1_np = W1.numpy() if isinstance(W1, torch.Tensor) else W1
@@ -139,7 +140,8 @@ def estimate_rho_b(
     if norm1 < 1e-10 or norm2 < 1e-10:
         return 0.0
     
-    rho_b = float(np.dot(w1_flat, w2_flat) / (norm1 * norm2))
+    # The raw head cosine underestimates rho_b by a factor 1/sqrt(2); rescale.
+    rho_b = float(np.sqrt(2.0) * np.dot(w1_flat, w2_flat) / (norm1 * norm2))
     return rho_b
 
 
@@ -256,7 +258,7 @@ def full_subspace_analysis(
     X2_test: torch.Tensor,
     Y2_test: torch.Tensor,
     n_output_neurons: int,
-    pca_rank: int = 50,
+    pca_rank: int = 20,
 ) -> SubspaceAnalysis:
     """Run full subspace analysis between two tasks.
     
