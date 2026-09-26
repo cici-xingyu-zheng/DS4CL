@@ -17,10 +17,8 @@ Outputs:
 The two are alternative candidates for the same panel (Figure 1B), not two
 panels of one figure.
 
-NOTE ON THE SECTION SPLIT: this figure carries NO Monte-Carlo simulation.
-Both panels are exact analytic densities evaluated on a grid, so section 1 is
-named COMPUTATION rather than SIMULATION; it holds the quadrature that used to
-be interleaved with the plotting calls.
+This figure carries no Monte-Carlo simulation: both panels are exact analytic
+densities evaluated on a grid (section 1, COMPUTATION).
 
 Layout of this file:
     1. COMPUTATION    densities, thresholds, variances. No plotting.
@@ -146,13 +144,14 @@ def save(fig, name, outdir=None, paper=True):
     not a panel of the paper: figs_paper/ must stay exactly the panels that are,
     or a rerun would silently put it back.
 
-    dpi comes from rcParams savefig.dpi (300) as it always has."""
+    dpi comes from rcParams savefig.dpi (300). PDFs carry no creation date, so
+    reruns are byte-identical."""
     dirs = [outdir] if outdir else ([FIGS_PAPER, FIGS_ALL] if paper else [FIGS_ALL])
     for d in dirs:
         os.makedirs(d, exist_ok=True)
         for ext in ("png", "pdf"):
             path = os.path.join(d, f"{name}.{ext}")
-            fig.savefig(path, bbox_inches="tight")
+            fig.savefig(path, bbox_inches="tight", metadata={"CreationDate": None} if ext == "pdf" else None)
             print(f"  wrote {path}")
     plt.close(fig)
 

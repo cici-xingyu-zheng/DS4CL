@@ -1,9 +1,9 @@
 """
-Figure 3 (selection): the "altD" style scheme, fully self-contained.
+Figure 3 (selection vs reweighting), fully self-contained.
 
 Outputs (figs_paper/ final + figs_all/ working copy): fig3.{pdf,png}
 
-Protocol (identical to the draft's Fig 2d setting):
+Protocol:
   Nx=2000, Ns=50, d=25 (alpha=0.5, gamma=0.025), Ny=120; maps seed 1,
   latent pool 2e5 seed 0.
   Gap panels: rho_a=0.9; task-agreement pair rho_b=0.8 (eta_s=0.37),
@@ -181,8 +181,7 @@ def gap_markers(Ek, Chat, unif_ref_k, G22, G12):
 def simulate():
     """Everything numeric. Returns the dict make_figure() consumes.
 
-    Statement order matches the original script exactly, because both
-    generators are consumed in sequence.
+    Statement order matters: both generators are consumed in sequence.
     """
     A1, A2f, B1, B2f = build_maps()
     A2 = couple_A2(A1, A2f, rho_a_main)
@@ -264,11 +263,12 @@ LW = {"rw": 1.8, "sel": 2.4}
 def save(fig, name, outdir=None):
     """Write <name>.{pdf,png} to figs_paper/ (final) and figs_all/ (working copy),
     the repo convention. `outdir` overrides both, for testing.
-    The png keeps its original dpi=160; the pdf is vector."""
+    The png is saved at dpi=160; the pdf is vector, with no creation date so
+    reruns are byte-identical."""
     dirs = [outdir] if outdir else [FIGS_PAPER, FIGS_ALL]
     for dd in dirs:
         os.makedirs(dd, exist_ok=True)
-        fig.savefig(os.path.join(dd, f"{name}.pdf"))
+        fig.savefig(os.path.join(dd, f"{name}.pdf"), metadata={"CreationDate": None})
         print(f"  wrote {os.path.join(dd, name)}.pdf")
         fig.savefig(os.path.join(dd, f"{name}.png"), dpi=160)
         print(f"  wrote {os.path.join(dd, name)}.png")
@@ -323,7 +323,6 @@ def make_figure(data):
             fontsize=9, color="0.35")
 
     fig.tight_layout()
-    print("crest palette hexes:", [matplotlib.colors.to_hex(c) for c in pal])
     return fig
 
 

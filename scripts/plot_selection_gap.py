@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 Matched-eps2 gap for HARD selection, B in {0.7, 0.5, 0.3} (reads results/reweight/selection_sweep.csv from
-run_selection_sweep.py). Nothing from the reweighting analysis is overwritten.
+run_selection_sweep.py).
 
 Per (pair, B, rule): reference = uniform-at-B with seed = pair index; score run
 = top-k by percentile rank; standard machinery (monotone-branch trim, overlap
@@ -18,10 +18,11 @@ B = 0.3, uniform-at-B seeds {pair index, 1000, 2000, 3000}); and the
 soft-vs-hard table of window means (beta in {1, 2, 4} from lambda_sweep.csv
 next to B in {70, 50, 30} %).
 
-Outputs: figs_paper/selection_gap_rel.{pdf,png} + selection_gap_rel_caption.txt
-         figs_paper/selection_gap_edge_diag.{pdf,png}
-         results/reweight/selection_gap_edge.csv, selection_gap_u_lo.txt,
-         selection_seed_sensitivity.csv, soft_vs_hard_window_means.csv
+Outputs: results/reweight/selection_gap_edge.csv, selection_gap_u_lo.txt (read by
+         make_fig4.py), selection_seed_sensitivity.csv, soft_vs_hard_window_means.csv
+         (the last two are skipped with --figure-only); working figures
+         figs_all/selection_gap_rel.{pdf,png} + _caption.txt and
+         figs_all/selection_gap_edge_diag.{pdf,png}
 
 Usage:
     python scripts/plot_selection_gap.py
@@ -121,91 +122,91 @@ def main():
                 m, s_, k = scalar_stats(grids[(B, rule)], lo, U_WINDOW[1])
                 head[(B, rule)] = (m, s_, k, lo)
     if not args.figure_only:
-      print("== edge diagnostic per B (u_lo rule: all pairs contribute and median |d eps1/d eps2| "
-            f"<= {SLOPE_FACTOR:g} x window median, through u = {U_WINDOW[1]}) ==")
-      for B in BUDGETS:
-          print(f"B = {B:g}: u_lo = {u_lo[B]:.3f}, window median slope = {med_win[B]:.3g}")
-          print(f"  {'u':>6s} {'slope':>8s} {'n_nov':>6s} {'n_res':>6s}")
-          for i in range(0, 11):
-              print(f"  {U_GRID[i]:6.3f} {slopes[B][0][i]:8.3g} {counts[(B, 'novelty')][i]:6d} "
-                    f"{counts[(B, 'residual')][i]:6d}" + ("   <- u_lo" if np.isclose(U_GRID[i], u_lo[B]) else ""))
+        print("== edge diagnostic per B (u_lo rule: all pairs contribute and median |d eps1/d eps2| "
+              f"<= {SLOPE_FACTOR:g} x window median, through u = {U_WINDOW[1]}) ==")
+        for B in BUDGETS:
+            print(f"B = {B:g}: u_lo = {u_lo[B]:.3f}, window median slope = {med_win[B]:.3g}")
+            print(f"  {'u':>6s} {'slope':>8s} {'n_nov':>6s} {'n_res':>6s}")
+            for i in range(0, 11):
+                print(f"  {U_GRID[i]:6.3f} {slopes[B][0][i]:8.3g} {counts[(B, 'novelty')][i]:6d} "
+                      f"{counts[(B, 'residual')][i]:6d}" + ("   <- u_lo" if np.isclose(U_GRID[i], u_lo[B]) else ""))
 
-      # ------------------------------------------------------------------
-      # headline numbers
-      # ------------------------------------------------------------------
-      print("\n== G_rel, hard selection vs uniform-at-B (mean +- SEM over pairs) ==")
-      head = {}
-      for B in BUDGETS:
-          lo = max(0.15, u_lo[B])
-          for rule in RULES:
-              g = grids[(B, rule)]
-              mu, sem, n = mean_sem(g)
-              parts = []
-              for u in (0.1, 0.3, 0.6):
-                  i = int(np.argmin(np.abs(U_GRID - u)))
-                  parts.append(f"u={u}: {mu[i]:+.4f} +- {sem[i]:.4f} (n={n[i]})")
-              m, s, k = scalar_stats(g, lo, U_WINDOW[1])
-              head[(B, rule)] = (m, s, k, lo)
-              print(f"  B = {B:g} {rule:9s}: " + " | ".join(parts) + f" | mean [{lo:.2f},{U_WINDOW[1]}]: {m:+.4f} +- {s:.4f} (n={k})")
+        # ------------------------------------------------------------------
+        # headline numbers
+        # ------------------------------------------------------------------
+        print("\n== G_rel, hard selection vs uniform-at-B (mean +- SEM over pairs) ==")
+        head = {}
+        for B in BUDGETS:
+            lo = max(0.15, u_lo[B])
+            for rule in RULES:
+                g = grids[(B, rule)]
+                mu, sem, n = mean_sem(g)
+                parts = []
+                for u in (0.1, 0.3, 0.6):
+                    i = int(np.argmin(np.abs(U_GRID - u)))
+                    parts.append(f"u={u}: {mu[i]:+.4f} +- {sem[i]:.4f} (n={n[i]})")
+                m, s, k = scalar_stats(g, lo, U_WINDOW[1])
+                head[(B, rule)] = (m, s, k, lo)
+                print(f"  B = {B:g} {rule:9s}: " + " | ".join(parts) + f" | mean [{lo:.2f},{U_WINDOW[1]}]: {m:+.4f} +- {s:.4f} (n={k})")
 
-      # ------------------------------------------------------------------
-      # seed sensitivity (5 pairs, B = 0.3, uniform-at-B seeds pair index + SENS_SEEDS)
-      # ------------------------------------------------------------------
-      print(f"\n== seed sensitivity: uniform-at-B reference at B = {SENS_BUDGET:g}, G_rel at u = 0.3 ==")
-      i3 = int(np.argmin(np.abs(U_GRID - 0.3)))
-      sens_pairs = [p for p in pairs if (df[(df.pair_name == p) & (df.seed == SENS_SEEDS[0])].shape[0] > 0)]
-      rows = []
-      for rule in RULES:
-          vals_all = []
-          print(f"  {rule}:")
-          print(f"    {'pair':14s} " + " ".join(f"{'seed=' + str(s):>10s}" for s in ["pair"] + SENS_SEEDS)
-                + f" {'mean':>9s} {'SD':>8s}")
-          for p in sens_pairs:
-              seeds = [pair_index(p)] + SENS_SEEDS
-              vals = [gap_on_grid(sel_gap(df, p, SENS_BUDGET, rule, s))[i3] for s in seeds]
-              vals_all.append(vals)
-              print(f"    {p:14s} " + " ".join(f"{v:+10.4f}" for v in vals)
-                    + f" {np.nanmean(vals):+9.4f} {np.nanstd(vals, ddof=1):8.4f}")
-              for s, v in zip(seeds, vals):
-                  rows.append(dict(pair_name=p, rule=rule, budget=SENS_BUDGET, ref_seed=s, G_rel_u03=v))
-          vals_all = np.array(vals_all)
-          within = np.sqrt(np.nanmean(np.nanvar(vals_all, axis=1, ddof=1)))
-          g = grids[(SENS_BUDGET, rule)]
-          across_sd = float(np.nanstd(g[:, i3], ddof=1))
-          across_sem = across_sd / np.sqrt(np.sum(~np.isnan(g[:, i3])))
-          print(f"    RMS within-pair SD over seeds = {within:.4f}; across-pair SD at u=0.3 = {across_sd:.4f}, "
-                f"SEM = {across_sem:.4f}; seed noise / pair spread = {within / across_sd:.2f}")
-      pd.DataFrame(rows).to_csv(os.path.join(OUT_DIR, "selection_seed_sensitivity.csv"), index=False)
+        # ------------------------------------------------------------------
+        # seed sensitivity (5 pairs, B = 0.3, uniform-at-B seeds pair index + SENS_SEEDS)
+        # ------------------------------------------------------------------
+        print(f"\n== seed sensitivity: uniform-at-B reference at B = {SENS_BUDGET:g}, G_rel at u = 0.3 ==")
+        i3 = int(np.argmin(np.abs(U_GRID - 0.3)))
+        sens_pairs = [p for p in pairs if (df[(df.pair_name == p) & (df.seed == SENS_SEEDS[0])].shape[0] > 0)]
+        rows = []
+        for rule in RULES:
+            vals_all = []
+            print(f"  {rule}:")
+            print(f"    {'pair':14s} " + " ".join(f"{'seed=' + str(s):>10s}" for s in ["pair"] + SENS_SEEDS)
+                  + f" {'mean':>9s} {'SD':>8s}")
+            for p in sens_pairs:
+                seeds = [pair_index(p)] + SENS_SEEDS
+                vals = [gap_on_grid(sel_gap(df, p, SENS_BUDGET, rule, s))[i3] for s in seeds]
+                vals_all.append(vals)
+                print(f"    {p:14s} " + " ".join(f"{v:+10.4f}" for v in vals)
+                      + f" {np.nanmean(vals):+9.4f} {np.nanstd(vals, ddof=1):8.4f}")
+                for s, v in zip(seeds, vals):
+                    rows.append(dict(pair_name=p, rule=rule, budget=SENS_BUDGET, ref_seed=s, G_rel_u03=v))
+            vals_all = np.array(vals_all)
+            within = np.sqrt(np.nanmean(np.nanvar(vals_all, axis=1, ddof=1)))
+            g = grids[(SENS_BUDGET, rule)]
+            across_sd = float(np.nanstd(g[:, i3], ddof=1))
+            across_sem = across_sd / np.sqrt(np.sum(~np.isnan(g[:, i3])))
+            print(f"    RMS within-pair SD over seeds = {within:.4f}; across-pair SD at u=0.3 = {across_sd:.4f}, "
+                  f"SEM = {across_sem:.4f}; seed noise / pair spread = {within / across_sd:.2f}")
+        pd.DataFrame(rows).to_csv(os.path.join(OUT_DIR, "selection_seed_sensitivity.csv"), index=False)
 
-      # ------------------------------------------------------------------
-      # soft-vs-hard table
-      # ------------------------------------------------------------------
-      rw = load_sweep(RW_CSV)
-      rw_pairs = sorted(rw.pair_name.unique(), key=pair_index)
-      rw_u_lo = float(open(RW_U_LO_TXT).read().strip()) if os.path.exists(RW_U_LO_TXT) else U_WINDOW[0]
-      rw_lo = max(0.15, rw_u_lo)
-      print(f"\n== soft (beta) vs hard (B) window means of G_rel, mean +- SEM over {n_pairs} pairs ==")
-      print(f"   soft window [{rw_lo:.2f}, {U_WINDOW[1]}] (u_lo = {rw_u_lo:.3f}); hard window [max(0.15, u_lo_B), {U_WINDOW[1]}]")
-      print(f"   {'condition':16s} {'window':12s} {'novelty':>18s} {'residual':>18s}")
-      trows = []
-      for beta in BETAS:
-          cells = []
-          for rule in RULES:
-              g = gap_grid(rw, rw_pairs, "reweight", rule, beta, 1.0, key="G_rel")
-              m, s, k = scalar_stats(g, rw_lo, U_WINDOW[1])
-              cells.append((m, s))
-              trows.append(dict(kind="soft", level=beta, rule=rule, window_lo=rw_lo, window_hi=U_WINDOW[1], mean=m, sem=s, n=k))
-          print(f"   {'reweight beta=' + f'{beta:g}':16s} [{rw_lo:.2f}, {U_WINDOW[1]}]  "
-                + "  ".join(f"{m:+9.4f} +- {s:.4f}" for m, s in cells))
-      for B in BUDGETS:
-          cells = []
-          for rule in RULES:
-              m, s, k, lo = head[(B, rule)]
-              cells.append((m, s))
-              trows.append(dict(kind="hard", level=B, rule=rule, window_lo=lo, window_hi=U_WINDOW[1], mean=m, sem=s, n=k))
-          print(f"   {'select B=' + f'{int(round(B * 100))}%':16s} [{head[(B, 'novelty')][3]:.2f}, {U_WINDOW[1]}]  "
-                + "  ".join(f"{m:+9.4f} +- {s:.4f}" for m, s in cells))
-      pd.DataFrame(trows).to_csv(os.path.join(OUT_DIR, "soft_vs_hard_window_means.csv"), index=False)
+        # ------------------------------------------------------------------
+        # soft-vs-hard table
+        # ------------------------------------------------------------------
+        rw = load_sweep(RW_CSV)
+        rw_pairs = sorted(rw.pair_name.unique(), key=pair_index)
+        rw_u_lo = float(open(RW_U_LO_TXT).read().strip()) if os.path.exists(RW_U_LO_TXT) else U_WINDOW[0]
+        rw_lo = max(0.15, rw_u_lo)
+        print(f"\n== soft (beta) vs hard (B) window means of G_rel, mean +- SEM over {n_pairs} pairs ==")
+        print(f"   soft window [{rw_lo:.2f}, {U_WINDOW[1]}] (u_lo = {rw_u_lo:.3f}); hard window [max(0.15, u_lo_B), {U_WINDOW[1]}]")
+        print(f"   {'condition':16s} {'window':12s} {'novelty':>18s} {'residual':>18s}")
+        trows = []
+        for beta in BETAS:
+            cells = []
+            for rule in RULES:
+                g = gap_grid(rw, rw_pairs, "reweight", rule, beta, 1.0, key="G_rel")
+                m, s, k = scalar_stats(g, rw_lo, U_WINDOW[1])
+                cells.append((m, s))
+                trows.append(dict(kind="soft", level=beta, rule=rule, window_lo=rw_lo, window_hi=U_WINDOW[1], mean=m, sem=s, n=k))
+            print(f"   {'reweight beta=' + f'{beta:g}':16s} [{rw_lo:.2f}, {U_WINDOW[1]}]  "
+                  + "  ".join(f"{m:+9.4f} +- {s:.4f}" for m, s in cells))
+        for B in BUDGETS:
+            cells = []
+            for rule in RULES:
+                m, s, k, lo = head[(B, rule)]
+                cells.append((m, s))
+                trows.append(dict(kind="hard", level=B, rule=rule, window_lo=lo, window_hi=U_WINDOW[1], mean=m, sem=s, n=k))
+            print(f"   {'select B=' + f'{int(round(B * 100))}%':16s} [{head[(B, 'novelty')][3]:.2f}, {U_WINDOW[1]}]  "
+                  + "  ".join(f"{m:+9.4f} +- {s:.4f}" for m, s in cells))
+        pd.DataFrame(trows).to_csv(os.path.join(OUT_DIR, "soft_vs_hard_window_means.csv"), index=False)
 
     # ------------------------------------------------------------------
     # main figure
@@ -289,7 +290,7 @@ def main():
     # ------------------------------------------------------------------
     lines = [
         f"{stem}.{{pdf,png}} -- matched-eps2 gap vs uniform-at-B, HARD selection, {n_pairs} random-class "
-        "CIFAR-100 pairs (DINO ViT-B/16), one panel per budget B in {70, 50, 30} %.",
+        "CIFAR-100 pairs (ViT-B/16 CLS features), one panel per budget B in {70, 50, 30} %.",
         "Per (pair, B, rule): score run = top-k task-2 train samples by percentile rank of the score, k = int(B N); "
         "reference = uniform random subset of size k with ONE fixed seed per pair (seed = pair index). Anchored ridge "
         "(X_sel^T X_sel + lambda I) V = X_sel^T Y_sel + lambda V1 swept over lambda = 1e4 .. 1e-5 x tr(X2_full^T X2_full)/D (8/decade) plus "

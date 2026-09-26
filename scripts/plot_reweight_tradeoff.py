@@ -1,26 +1,24 @@
 #!/usr/bin/env python3
 """
 Trade-off plot: eps1 (task-1 test loss) vs eps2 (task-2 test loss) along the
-anchored lambda sweep, soft reweighting at beta = 1.
+anchored lambda sweep, soft reweighting at beta = 1, read from
+results/reweight/lambda_sweep.csv (lambda from 1e4 down to 1e-5 x tr(X2^T X2)/D,
+8 points per decade, plus the lambda = inf / 0 endpoints).
 
-Uses a DENSE lambda grid (lambda from 1e4 down to 1e-5 x tr(X2^T X2)/D, 8 points
-per decade) so the curve is covered evenly all the way to W1; the grid is computed
-for all 50 random pairs once and cached in results/reweight/tradeoff_dense.csv.
-Conventions match run_reweight_sweep.py defaults: single shared 5-neuron head,
-W1 ridge 1e-3 tr(X1^T X1)/D, raw-score power weights.
+Also the helper module for make_fig4.py (curve, adv_at_lambda0, zoom_window).
 
-Two figures, square panels, 2 x 3 pairs each:
+Two working figures (figs_all/ only), square panels, 2 x 3 pairs each:
   reweight_tradeoff_rho   six pairs spanning the rho_a range (quantiles 0..1)
   reweight_tradeoff_gap   the six pairs with the largest novelty-vs-uniform
                           eps1 advantage at the default lambda
 
 Markers: black star = lambda -> inf (W1, shared by all rules); open circle =
 lambda -> 0 (weighted LS); filled diamond = the default lambda
-1e-2 tr(X2^T X2)/D (the fixed lambda of the main sweep). The inset zooms on the largest matched-eps2 gap inside
+1e-2 tr(X2^T X2)/D. The inset zooms on the largest matched-eps2 gap inside
 u in [0.1, 0.6].
 
 Usage:
-    python scripts/plot_reweight_tradeoff.py [--recompute]
+    python scripts/plot_reweight_tradeoff.py
 """
 
 import argparse
@@ -38,58 +36,23 @@ import matplotlib.pyplot as plt
 from matplotlib.lines import Line2D
 
 from src.plot_utils import COLORS, RULE_LABEL, setup_rcparams
-from src.reweight import (score_to_weights, uniform_weights, anchored_sweep,
-                          monotone_branch, matched_gap)
-from reweight_common import RULES, U_WINDOW, save_both
+from src.reweight import monotone_branch, matched_gap
+from reweight_common import RULES, U_WINDOW, SWEEP_CSV, save_both
 
 BETA = 1.0
-DENSE_CSV = "results/reweight/tradeoff_dense.csv"
-DENSE_RATIOS = np.logspace(6.0, -3.0, 73)      # 8 points per decade
-N_PAIRS = 50
 RULE_ORDER = ["uniform"] + RULES
 
 
 # =====================================================================
-# Dense sweep (cached)
+# Data
 # =====================================================================
 
-def compute_dense(path=DENSE_CSV):
-    import torch
-    from src.utils import load_config
-    from src.data import generate_random_pairs
-    from run_sweep_exp1 import prepare_pair_context, _as_single_head
-
-    cfg = load_config("configs/default.yaml")
-    cache = torch.load(cfg["paths"]["feature_cache"], weights_only=False)
-    trf, trl = cache["train_features"].float(), cache["train_labels"]
-    tef, tel = cache["test_features"].float(), cache["test_labels"]
-    rows = []
-    for pr in generate_random_pairs(n_pairs=N_PAIRS, classes_per_task=5, seed=0):
-        # paper-experiment conventions (same as run_reweight_sweep.py defaults):
-        # single shared 5-neuron head, W1 ridge 1e-3 tr/D, raw-score power weights
-        ctx = prepare_pair_context(_as_single_head(pr), "random", trf, trl, tef, tel,
-                                   ridge_schedule="fixed", lambda_multiplier=1e-2,
-                                   w1_multiplier=1e-3)
-        X, Y = ctx.X2_train_fh, ctx.Y2_train_fh
-        es = {"t1": (ctx.X1_test_fh, ctx.Y1_test_fh), "t2": (ctx.X2_test_fh, ctx.Y2_test_fh)}
-        for rule in RULE_ORDER:
-            w = uniform_weights(X.shape[0]) if rule == "uniform" else \
-                score_to_weights(ctx.all_scores[rule], BETA, mode="raw")
-            res = anchored_sweep(ctx.W1, X, Y, w, ctx.ridge_lambda, DENSE_RATIOS, eval_sets=es)
-            for i in range(len(res["lam_ratio"])):
-                rows.append(dict(pair_name=ctx.pair_name, rho_a=ctx.rho_a, rule=rule,
-                                 lam_ratio=res["lam_ratio"][i], lam=res["lam"][i],
-                                 eps1=res["eps_t1"][i], eps2=res["eps_t2"][i]))
-        print(f"  {ctx.pair_name} done")
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    pd.DataFrame(rows).to_csv(path, index=False)
-    print(f"  wrote {path}")
-
-
-def load_dense(recompute=False):
-    if recompute or not os.path.exists(DENSE_CSV):
-        compute_dense()
-    return pd.read_csv(DENSE_CSV)
+def load_dense():
+    """The beta = 1 reweighting curves (plus uniform) from lambda_sweep.csv."""
+    df = pd.read_csv(SWEEP_CSV)
+    m = (df["mode"] == "reweight") & ((df.rule == "uniform") | np.isclose(df.beta, BETA))
+    cols = ["pair_name", "rho_a", "rule", "lam_ratio", "lam", "eps1", "eps2"]
+    return df.loc[m, cols].reset_index(drop=True)
 
 
 # =====================================================================
@@ -195,11 +158,9 @@ def make_figure(df, picks, stem, suptitle):
 # =====================================================================
 
 def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--recompute", action="store_true", help="recompute the dense sweep cache")
-    args = ap.parse_args()
+    argparse.ArgumentParser(description=__doc__.splitlines()[1]).parse_args()
     setup_rcparams()
-    df = load_dense(args.recompute)
+    df = load_dense()
 
     per = df.groupby("pair_name").rho_a.first()
     pairs = list(per.index)

@@ -21,7 +21,6 @@ theory's isotropic-latent assumption describes.
 from typing import Dict
 
 import torch
-import numpy as np
 
 from .subspace import project_perp
 
@@ -57,9 +56,7 @@ def compute_all_scores(
     """Return {"residual", "novelty", "random"} -> [N] score tensors.
 
     The two rule names are exactly the strings used as the `rule` column in
-    results/reweight/*.csv, as the keys of plot_utils.COLORS, and as selection
-    method ids in src/selection.py, so a name never has to be translated
-    between the scoring, selection and plotting layers.
+    results/reweight/*.csv and as the keys of plot_utils.COLORS.
     """
     phi_norm_sq = torch.sum(X2 ** 2, dim=1)              # [N]
     residual = compute_residuals(X2, Y2, W1) / phi_norm_sq
@@ -69,18 +66,3 @@ def compute_all_scores(
         "novelty": novelty,
         "random": torch.rand(len(X2)),                   # uniform baseline
     }
-
-
-def score_statistics(scores: Dict[str, torch.Tensor]) -> Dict[str, Dict[str, float]]:
-    """Summary statistics per score (logging / diagnostics)."""
-    stats = {}
-    for name, s in scores.items():
-        s_np = s.numpy()
-        stats[name] = {
-            "mean": float(np.mean(s_np)),
-            "std": float(np.std(s_np)),
-            "min": float(np.min(s_np)),
-            "max": float(np.max(s_np)),
-            "median": float(np.median(s_np)),
-        }
-    return stats

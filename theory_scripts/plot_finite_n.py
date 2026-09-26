@@ -23,7 +23,6 @@ Usage:
 
 import argparse
 import os
-import sys
 
 import matplotlib as mpl
 mpl.use("Agg")
@@ -65,7 +64,7 @@ def save(fig, name, paper=True, outdir=None):
         os.makedirs(d, exist_ok=True)
         for ext in ("pdf", "png"):
             p = os.path.join(d, f"{name}.{ext}")
-            fig.savefig(p, bbox_inches="tight")
+            fig.savefig(p, bbox_inches="tight", metadata={"CreationDate": None} if ext == "pdf" else None)
             print(f"  wrote {p}")
     plt.close(fig)
 

@@ -13,9 +13,10 @@ the exact lambda = inf / 0 brackets, keeping the PAIR-LEVEL lambda_ref
 (1e-2 tr(X2_full^T X2_full)/D) so rules are comparable.
 
 Seed-sensitivity block: for the first SENS_N_PAIRS pairs, uniform-at-B at
-B = 0.3 is repeated with seeds SENS_SEEDS.
+B = 0.3 is repeated with seeds SENS_SEEDS (summarised by plot_selection_gap.py
+in results/reweight/selection_seed_sensitivity.csv).
 
-Same conventions as run_reweight_sweep.py defaults: single shared 5-neuron
+Same conventions as run_reweight_sweep.py: single shared 5-neuron
 head, W1 ridge 1e-3 tr(X1^T X1)/D, lambda_ref = 1e-2 tr(X2^T X2)/D.
 
 Output: results/reweight/selection_sweep.csv (nothing from the reweighting
@@ -37,7 +38,6 @@ import time
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-import numpy as np
 import torch
 from tqdm import tqdm
 
@@ -47,7 +47,7 @@ from src.selection import select_random
 from src.training import _adaptive_reg
 from src.reweight import percentile_ranks, uniform_weights
 from src.plot_utils import SCORE_RULES
-from run_sweep_exp1 import prepare_pair_context, _as_single_head
+from src.pair_context import prepare_pair_context, load_feature_cache
 from run_reweight_sweep import sweep_rows, COLUMNS, N_PAIRS
 
 BUDGETS = [0.7, 0.5, 0.3]
@@ -91,13 +91,11 @@ def main():
     args = p.parse_args()
 
     cfg = load_config(args.config)
-    pairs = [_as_single_head(pr) for pr in generate_random_pairs(n_pairs=N_PAIRS, classes_per_task=5, seed=0)]
+    pairs = generate_random_pairs(n_pairs=N_PAIRS, classes_per_task=5, seed=0)
     if args.limit_pairs is not None:
         pairs = pairs[: args.limit_pairs]
 
-    cache = torch.load(cfg["paths"]["feature_cache"], weights_only=False)
-    trf, trl = cache["train_features"].float(), cache["train_labels"]
-    tef, tel = cache["test_features"].float(), cache["test_labels"]
+    trf, trl, tef, tel = load_feature_cache(cfg["paths"]["feature_cache"])
 
     ensure_dir(os.path.dirname(os.path.abspath(args.output)))
     t0 = time.time()
@@ -106,7 +104,7 @@ def main():
         wr.writeheader()
         for i, pr in enumerate(tqdm(pairs, unit="pair")):
             assert pr.name == f"randpair_s{i}"
-            ctx = prepare_pair_context(pr, "random", trf, trl, tef, tel, ridge_schedule="fixed",
+            ctx = prepare_pair_context(pr, trf, trl, tef, tel,
                                        lambda_multiplier=1e-2, w1_multiplier=args.w1_multiplier)
             meta = dict(head_mode="single", weight_mode="topk_rank",
                         lam_w1=_adaptive_reg(ctx.X1_train_fh, multiplier=args.w1_multiplier))

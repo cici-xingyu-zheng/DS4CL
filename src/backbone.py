@@ -1,8 +1,13 @@
 """
-Backbone module: DINO ViT-B/16 feature extraction with caching.
+Backbone module: ViT-B/16 feature extraction with caching.
 
-Extracts penultimate-layer (CLS token) features for all CIFAR-100 images
-and saves them to disk. Subsequent experiments load from cache -- no GPU needed.
+Extracts the 768-d CLS-token embedding of timm's `vit_base_patch16_224`
+(supervised; with the pinned timm this resolves to the augreg2_in21k_ft_in1k
+weights, not DINO, despite the cache file name) for all CIFAR-100 images and
+saves it to disk. Subsequent experiments load from the cache -- no GPU needed.
+
+Usage:
+    python -m src.backbone --output cache/dino_features.pt
 """
 
 from pathlib import Path
@@ -12,12 +17,12 @@ import torch
 import torch.nn as nn
 from torch.utils.data import DataLoader
 
-from .utils import get_device, ensure_dir, log
+from .utils import get_device, log
 
 
-def load_dino_backbone(model_name: str = "vit_base_patch16_224",
+def load_backbone(model_name: str = "vit_base_patch16_224",
                        device: torch.device = None) -> nn.Module:
-    """Load a pretrained DINO ViT-B/16 as a feature extractor.
+    """Load a pretrained timm ViT as a feature extractor.
     
     Returns a model that maps [B, 3, 224, 224] -> [B, 768].
     """
@@ -87,7 +92,7 @@ def extract_and_cache(
     batch_size: int = 128,
     force: bool = False,
 ) -> dict:
-    """Extract DINO features for all of CIFAR-100 and cache to disk.
+    """Extract backbone features for all of CIFAR-100 and cache to disk.
     
     Returns dict with keys: train_features, train_labels, test_features, test_labels
     """
@@ -102,9 +107,9 @@ def extract_and_cache(
     log("Downloading / loading CIFAR-100...")
     trainset, testset = load_cifar100(data_dir)
     
-    log("Loading DINO backbone...")
+    log("Loading backbone...")
     device = get_device()
-    model = load_dino_backbone(model_name, device)
+    model = load_backbone(model_name, device)
     
     log("Extracting train features...")
     train_feats, train_labels = extract_features(model, trainset, batch_size, device)

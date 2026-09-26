@@ -61,8 +61,7 @@ CMAP_PLANE = "RdBu"
 # decays like 1/NS: 1.32 at NS = 8, 1.05 at NS = 50. At NS = 50 the curves in
 # panels b and c very nearly coincide and their ordering is legible only in
 # the zoom inset, so those panels stop showing what they exist to show.
-# fig2 and fig3 therefore report the same axis at scales ~5x apart, which
-# belongs in the captions. Signs, the residual sign flip between regimes and
+# fig2 and fig3 therefore report the same axis at scales ~5x apart. Signs, the residual sign flip between regimes and
 # the novelty-over-residual ordering are identical at both dimensions; only
 # the scale differs.
 #
@@ -182,13 +181,14 @@ def gap_at_matched_L2(L2u, L1u, L2s, L1s, grid):
 def save(fig, name, outdir=None):
     """Write <name><SUF>.{png,pdf} to figs_paper/ (final) and figs_all/ (working
     copy), the repo convention. `outdir` overrides both, for testing.
-    dpi comes from rcParams savefig.dpi (300) as it always has."""
+    dpi comes from rcParams savefig.dpi (300). PDFs carry no creation date, so
+    reruns are byte-identical."""
     dirs = [outdir] if outdir else [FIGS_PAPER, FIGS_ALL]
     for d in dirs:
         os.makedirs(d, exist_ok=True)
         for ext in ("png", "pdf"):
             path = os.path.join(d, f"{name}{SUF}.{ext}")
-            fig.savefig(path, bbox_inches="tight")
+            fig.savefig(path, bbox_inches="tight", metadata={"CreationDate": None} if ext == "pdf" else None)
             print(f"  wrote {path}")
     plt.close(fig)
 
@@ -374,171 +374,6 @@ def panel_plane(score, outdir, name):
         ax.spines[sp].set_visible(True)
     save(fig, name, outdir)
 
-def _gap_curve(score, ra, rb, n=140):
-    """Theory G(L2) along the full sweep for one task pair."""
-    eta = eta_s(ra, rb)
-    L2max = ALPHA * eta + 1 - ALPHA
-    grid = np.linspace(0.02, 0.98, n) * L2max
-    u = np.sqrt(grid / L2max)
-    G = np.array([theory_gap_matched(score, ra, rb, x) for x in u])
-    return grid, G
-
-def panel_e_gap(outdir):
-    """Novelty: G(L2) across task pairs; inset defines G graphically."""
-    fig, ax = plt.subplots(figsize=(3.6, 3.2))
-    ras = (0.3, 0.6, 0.9)
-    cols = [plt.cm.Blues(v) for v in (0.45, 0.65, 0.9)]
-    rb = 0.5
-    for ra, col in zip(ras, cols):
-        grid, G = _gap_curve("nov", ra, rb)
-        ax.plot(grid, 1e2 * G, color=col, label=rf"$\rho_a={ra}$")
-    ax.axhline(0, color="k", lw=0.6)
-    ax.set_xlabel(r"matched task-2 loss  $\mathcal{L}_2$")
-    ax.set_ylabel(r"retention gap  $G \times 10^{2}$")
-    ax.legend(frameon=False, loc="center", bbox_to_anchor=(0.40, 0.38),
-              handlelength=1.4,
-              title=rf"novelty,  $\rho_b={rb}$", title_fontsize=8)
-    # inset: graphical definition of G (schematic tilt, Ns=4, exaggerated)
-    axi = ax.inset_axes([0.52, 0.52, 0.46, 0.46])
-    ra_i, rb_i, Ns_i = 0.9, rb, 2
-    L2u, L1u = theory_losses("unif", ra_i, rb_i, Ns=Ns_i)
-    L2s, L1s = theory_losses("nov", ra_i, rb_i, Ns=Ns_i)
-    axi.plot(L2u, L1u, color=C_UNIF, lw=1.3)
-    axi.plot(L2s, L1s, color=C_NOV, lw=1.3)
-    eta_i = eta_s(ra_i, rb_i)
-    L2max_i = ALPHA * eta_i + 1 - ALPHA
-    xg = np.linspace(0.15, 0.6, 200) * L2max_i
-    yu_g = np.interp(xg, np.sort(L2u), L1u[np.argsort(L2u)])
-    ys_g = np.interp(xg, np.sort(L2s), L1s[np.argsort(L2s)])
-    k = np.argmax(yu_g - ys_g)
-    xstar, yu, ys = xg[k], yu_g[k], ys_g[k]
-    axi.annotate("", xy=(xstar, ys), xytext=(xstar, yu),
-                 arrowprops=dict(arrowstyle="<->", color="k", lw=1.0))
-    axi.text(xstar * 1.12, 0.5 * (yu + ys), r"$G$", fontsize=10)
-    axi.set_xticks([]); axi.set_yticks([])
-    axi.set_xlabel(r"$\mathcal{L}_2$", fontsize=7, labelpad=1)
-    axi.set_ylabel(r"$\mathcal{L}_1$", fontsize=7, labelpad=1)
-    axi.set_xlim(-0.02, L2max_i * 0.65)
-    axi.set_ylim(-0.004, yu * 2.4)
-    save(fig, "fig2e", outdir)
-
-def panel_f_gap(outdir):
-    """Residual: G(L2) across task pairs, incl. the eta_s = 1 zero-gap curve."""
-    fig, ax = plt.subplots(figsize=(3.6, 3.2))
-    ra = 0.9
-    pairs = ((0.9, plt.cm.Oranges(0.85)), (0.7, plt.cm.Oranges(0.6)),
-             (0.1, plt.cm.Oranges(0.4)))
-    for rb, col in pairs:
-        grid, G = _gap_curve("res", ra, rb)
-        ax.plot(grid, 1e2 * G, color=col,
-                label=rf"$\rho_b={rb}$  ($\eta_s={eta_s(ra, rb):.2f}$)")
-    # boundary eta_s = 1: identically zero gap
-    rb0 = ra / 2
-    grid0, G0 = _gap_curve("res", ra, rb0)
-    ax.plot(grid0, 1e2 * G0, "--", color="0.45", lw=1.2,
-            label=rf"$\rho_b={rb0}$  ($\eta_s=1$)")
-    ax.axhline(0, color="k", lw=0.6)
-    ax.annotate(r"$\eta_s=1$: coincides with uniform",
-                xy=(grid0[95], 0.0), xytext=(0.42, -0.18),
-                textcoords=("data", "data"), fontsize=7.5, color="0.4",
-                arrowprops=dict(arrowstyle="-", color="0.55", lw=0.7))
-    ax.set_xlabel(r"matched task-2 loss  $\mathcal{L}_2$")
-    ax.set_ylabel(r"retention gap  $G \times 10^{2}$")
-    ax.legend(frameon=False, loc="upper right", handlelength=1.4,
-              title=rf"residual,  $\rho_a={ra}$", title_fontsize=8)
-    save(fig, "fig2f", outdir)
-
-
-def _sim_gap(sim, rule, grid):
-    Gs = np.array([gap_at_matched_L2(sim["unif"]["L2"][s], sim["unif"]["L1"][s],
-                                     sim[rule]["L2"][s], sim[rule]["L1"][s], grid)
-                   for s in range(sim[rule]["L2"].shape[0])])
-    return Gs.mean(0), Gs.std(0) / np.sqrt(Gs.shape[0])
-
-def _def_inset(ax, score, col):
-    """Schematic definition of G on the trade-off plane (exaggerated tilt)."""
-    axi = ax.inset_axes([0.52, 0.52, 0.46, 0.46])
-    ra_i, rb_i, Ns_i = 0.9, 0.5, 2
-    L2u, L1u = theory_losses("unif", ra_i, rb_i, Ns=Ns_i)
-    L2s, L1s = theory_losses(score, ra_i, rb_i, Ns=Ns_i)
-    axi.plot(L2u, L1u, color=C_UNIF, lw=1.3)
-    axi.plot(L2s, L1s, color=col, lw=1.3)
-    eta_i = eta_s(ra_i, rb_i)
-    L2max_i = ALPHA * eta_i + 1 - ALPHA
-    xg = np.linspace(0.15, 0.6, 200) * L2max_i
-    yu_g = np.interp(xg, np.sort(L2u), L1u[np.argsort(L2u)])
-    ys_g = np.interp(xg, np.sort(L2s), L1s[np.argsort(L2s)])
-    k = np.argmax(np.abs(yu_g - ys_g))
-    xstar, yu, ys = xg[k], yu_g[k], ys_g[k]
-    axi.annotate("", xy=(xstar, ys), xytext=(xstar, yu),
-                 arrowprops=dict(arrowstyle="<->", color="k", lw=1.0))
-    axi.text(xstar * 1.12, 0.5 * (yu + ys), r"$G$", fontsize=10)
-    axi.set_xticks([]); axi.set_yticks([])
-    axi.set_xlabel(r"$\mathcal{L}_2$", fontsize=7, labelpad=1)
-    axi.set_ylabel(r"$\mathcal{L}_1$", fontsize=7, labelpad=1)
-    axi.set_xlim(-0.02, L2max_i * 0.65)
-    axi.set_ylim(-0.004, max(yu, ys) * 2.4)
-
-def panel_b_gap(sim_agree, sim_conf, outdir):
-    """Novelty: G(L2) in both regimes, theory + simulation; G defined in inset."""
-    fig, ax = plt.subplots(figsize=(3.6, 3.2))
-    for sim, rb, ls, lab in ((sim_agree, RB_AGREE, "-", "agreement"),
-                             (sim_conf, RB_CONF, "--", "conflict")):
-        grid, G = _gap_curve("nov", RA, rb)
-        ax.plot(grid, 1e2 * G, ls, color=C_NOV,
-                label=rf"{lab}  ($\rho_b={rb}$)")
-        gm, ge = _sim_gap(sim, "nov", grid)
-        sl = slice(14, None, 12)
-        ax.errorbar(grid[sl], 1e2 * gm[sl], yerr=1e2 * ge[sl], fmt="o",
-                    ms=3.2, mfc="white", mec=C_NOV, ecolor=C_NOV,
-                    elinewidth=0.8, lw=0)
-    ax.axhline(0, color="k", lw=0.6)
-    ax.set_xlabel(r"matched task-2 loss  $\mathcal{L}_2$")
-    ax.set_ylabel(r"retention gap  $G \times 10^{2}$")
-    hnd = [plt.Line2D([], [], color=C_NOV, ls="-", label=rf"agreement ($\rho_b={RB_AGREE}$)"),
-           plt.Line2D([], [], color=C_NOV, ls="--", label=rf"conflict ($\rho_b={RB_CONF}$)"),
-           plt.Line2D([], [], color="k", marker="o", mfc="white", lw=0, ms=3.2,
-                      label="simulation")]
-    ax.legend(handles=hnd, frameon=False, loc="center",
-              bbox_to_anchor=(0.36, 0.30), handlelength=1.6,
-              title=rf"novelty,  $\rho_a={RA}$", title_fontsize=8)
-    _def_inset(ax, "nov", C_NOV)
-    save(fig, "fig2b", outdir)
-
-def panel_c_gap(sim_agree, sim_conf, sim_bound, outdir):
-    """Residual: G(L2) in both regimes plus the eta_s = 1 zero-gap boundary."""
-    fig, ax = plt.subplots(figsize=(3.6, 3.2))
-    for sim, rb, ls in ((sim_agree, RB_AGREE, "-"), (sim_conf, RB_CONF, "--")):
-        grid, G = _gap_curve("res", RA, rb)
-        ax.plot(grid, 1e2 * G, ls, color=C_RES)
-        gm, ge = _sim_gap(sim, "res", grid)
-        sl = slice(14, None, 12)
-        ax.errorbar(grid[sl], 1e2 * gm[sl], yerr=1e2 * ge[sl], fmt="o",
-                    ms=3.2, mfc="white", mec=C_RES, ecolor=C_RES,
-                    elinewidth=0.8, lw=0)
-    rb0 = RA / 2
-    grid0, G0 = _gap_curve("res", RA, rb0)
-    ax.plot(grid0, 1e2 * G0, ":", color="0.35", lw=1.4)
-    gm, ge = _sim_gap(sim_bound, "res", grid0)
-    sl = slice(14, None, 12)
-    ax.errorbar(grid0[sl], 1e2 * gm[sl], yerr=1e2 * ge[sl], fmt="o",
-                ms=3.2, mfc="white", mec="0.35", ecolor="0.35",
-                elinewidth=0.8, lw=0)
-    ax.axhline(0, color="k", lw=0.6)
-    ax.set_xlabel(r"matched task-2 loss  $\mathcal{L}_2$")
-    ax.set_ylabel(r"retention gap  $G \times 10^{2}$")
-    hnd = [plt.Line2D([], [], color=C_RES, ls="-",
-                      label=rf"agreement ($\rho_b={RB_AGREE}$, $\eta_s={eta_s(RA, RB_AGREE):.2f}$)"),
-           plt.Line2D([], [], color=C_RES, ls="--",
-                      label=rf"conflict ($\rho_b={RB_CONF}$, $\eta_s={eta_s(RA, RB_CONF):.2f}$)"),
-           plt.Line2D([], [], color="0.35", ls=":",
-                      label=rf"boundary ($\rho_b={rb0}$, $\eta_s=1$)"),
-           plt.Line2D([], [], color="k", marker="o", mfc="white", lw=0, ms=3.2,
-                      label="simulation")]
-    ax.legend(handles=hnd, frameon=False, loc="upper right", handlelength=1.6,
-              fontsize=7, title=rf"residual,  $\rho_a={RA}$", title_fontsize=8)
-    save(fig, "fig2c", outdir)
-
 if __name__ == "__main__":
     import sys
     outdir = sys.argv[1] if len(sys.argv) > 1 else None
@@ -547,8 +382,7 @@ if __name__ == "__main__":
     print("simulating conflict...")
     sim_conf = run_seeds(RA, RB_CONF)
     for annot, suf in ((True, ""), (False, "_clean")):
-        ANNOT, SUF = annot, suf
-        globals()["ANNOT"], globals()["SUF"] = annot, suf
+        ANNOT, SUF = annot, suf       # module globals read by the panel functions
         print(f"rendering panels ({'annotated' if annot else 'clean'})...")
         panel_a(outdir)
         _selection_panel(sim_agree, RB_AGREE, outdir, "fig2b", True)

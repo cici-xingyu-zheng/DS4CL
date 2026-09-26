@@ -116,7 +116,8 @@ def block_theory(ra, rb, ps=PS_MATCH):
 
     Not the exact large-N_y limit of gap(): at Ns = 20 the simulated gap
     plateaus about 8-10% smaller in magnitude, same sign (conflict -3.27e-3 vs
-    -3.56e-3, agreement +2.23e-3 vs +2.47e-3, checked up to N_y = 20000).
+    -3.56e-3, agreement +2.23e-3 vs +2.47e-3, checked separately up to
+    N_y = 20000; the shipped sweep stops at N_y = 400).
     """
     eta = 1 - 2 * ra * rb + ra ** 2
     mbar = ALPHA * eta + (1 - ALPHA)

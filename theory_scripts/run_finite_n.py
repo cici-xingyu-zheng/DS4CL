@@ -45,14 +45,13 @@ Output: results/finite_n_gap.csv, one row per (n, pool, scheme), so the figure
 can be restyled without rerunning. Plot with theory_scripts/plot_finite_n.py.
 
 Usage:
-    python theory_scripts/run_finite_n.py                 # ~1-2 min
+    python theory_scripts/run_finite_n.py                 # ~30 s
     python theory_scripts/run_finite_n.py --n-pools 4     # quick check
 """
 
 import argparse
 import csv
 import os
-import sys
 import time
 
 import numpy as np
@@ -77,7 +76,8 @@ LAM_RUN = np.geomspace(2.0, 50.0, 15)       # coarser, for the compared schemes
 SCHEMES = ("rw_novelty", "rw_residual", "top25_novelty", "unif_vs_inf")
 TOP_FRAC = 0.25
 
-OUT_CSV = "results/finite_n_gap.csv"
+_REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+OUT_CSV = os.path.join(_REPO, "results", "finite_n_gap.csv")
 COLUMNS = ["n_over_ns", "n", "pool", "scheme", "gap", "L2_star", "eta_s"]
 
 

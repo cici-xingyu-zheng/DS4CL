@@ -1,11 +1,8 @@
 """
-Utility functions: device detection, seeding, config loading, I/O.
+Utility functions: device detection, seeding, config loading, logging.
 """
 
-import os
-import json
 import random
-import hashlib
 from pathlib import Path
 from datetime import datetime
 
@@ -53,20 +50,6 @@ def load_config(path: str = "configs/default.yaml") -> dict:
     return cfg
 
 
-def override_config(cfg: dict, overrides: dict) -> dict:
-    """Override config values from CLI arguments.
-    
-    Supports dot notation: {"task.classes_per_task": 20}
-    """
-    for key, val in overrides.items():
-        parts = key.split(".")
-        d = cfg
-        for p in parts[:-1]:
-            d = d[p]
-        d[parts[-1]] = val
-    return cfg
-
-
 # -- I/O helpers ----------------------------------------------
 
 def ensure_dir(path: str) -> Path:
@@ -74,47 +57,6 @@ def ensure_dir(path: str) -> Path:
     p = Path(path)
     p.mkdir(parents=True, exist_ok=True)
     return p
-
-
-def save_results(results: dict, path: str):
-    """Save results dict as JSON with numpy/torch type handling."""
-    
-    def convert(obj):
-        if isinstance(obj, (np.integer,)):
-            return int(obj)
-        if isinstance(obj, (np.floating,)):
-            return float(obj)
-        if isinstance(obj, np.ndarray):
-            return obj.tolist()
-        if isinstance(obj, torch.Tensor):
-            return obj.detach().cpu().numpy().tolist()
-        return obj
-    
-    ensure_dir(os.path.dirname(path))
-    with open(path, "w") as f:
-        json.dump(results, f, indent=2, default=convert)
-    print(f"[io] Saved results to {path}")
-
-
-def load_results(path: str) -> dict:
-    """Load results from JSON."""
-    with open(path, "r") as f:
-        return json.load(f)
-
-
-def experiment_id(task_pair: str, readout: str, budget: float,
-                  method: str, seed: int, head_mode: str = "multi",
-                  **kwargs) -> str:
-    """Generate a unique, human-readable experiment ID."""
-    base = f"{task_pair}__{readout}__b{budget:.2f}__{method}__s{seed}"
-    if head_mode == "single":
-        base += "__single_head"
-    return base
-
-
-def results_path(results_dir: str, exp_id: str) -> str:
-    """Standard path for an experiment's result file."""
-    return os.path.join(results_dir, f"{exp_id}.json")
 
 
 # -- Logging --------------------------------------------------

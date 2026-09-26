@@ -1,31 +1,26 @@
 #!/usr/bin/env python3
 """
-Lambda sweeps for soft score reweighting vs hard budget selection.
+Lambda sweeps for soft score reweighting.
 
-For each of the first 50 random-class pairs (generate_random_pairs, seed 0,
-named randpair_s0 .. randpair_s49).
-Default conventions follow the paper experiments: single shared 5-neuron head
-(--head single), raw-score power weights (--weights raw), task-1 ridge
-1e-3 tr(X1^T X1)/D (--w1-multiplier 1e-3). The Fig-4a multi-head / rank-weight
-/ 1e-2 setting is reproduced with --head multi --weights rank --w1-multiplier 1e-2.
+For each of the 50 random-class pairs (generate_random_pairs, seed 0, named
+randpair_s0 .. randpair_s49): single shared 5-neuron head, task-1 ridge
+1e-3 tr(X1^T X1)/D, and every task-2 sample kept with weight
 
-  mode = "reweight"  (all N2 task-2 samples kept)
       rule uniform            w == 1                          (beta = 0)
-      rule novelty/residual   w_i = u_i^beta / mean, beta in {1, 2, 4}
-  mode = "budget"    (hard top-k selection, k = B * N2, B in {0.7, 0.5, 0.3})
-      rule uniform            random subset, seeds 0..4  (uniform-at-B reference)
-      rule novelty/residual   top-k by score (deterministic, seed 0)
+      rule novelty/residual   w_i = score_i^beta / mean, beta in {1, 2, 4}
 
 Every run is the anchored solve
     min_W sum_i w_i ||W phi(x_i) - y_i||^2 + lambda ||W - W1||_F^2
 swept over lambda / lambda_ref at 73 log-spaced points from 1e6 to 1e-3 (8 per
-decade; see LAM_RATIOS in src/reweight.py) and bracketed by the endpoints lambda -> inf (W1) and lambda -> 0 (weighted LS).
-lambda_ref is the FIXED-schedule default lambda of the main sweep: computed once per
-pair on the full task-2 training features (1e-2 * tr(X2.T X2) / D) and shared
-by every rule / beta / budget. eps1, eps2 are the task-1 / task-2 TEST MSEs.
+decade; see LAM_RATIOS in src/reweight.py) and bracketed by the endpoints
+lambda -> inf (W1) and lambda -> 0 (weighted LS). lambda_ref is the default
+lambda, computed once per pair on the full task-2 training features
+(1e-2 * tr(X2.T X2) / D) and shared by every rule / beta. eps1, eps2 are the
+task-1 / task-2 TEST MSEs. Hard selection is in run_selection_sweep.py.
 
-Output: one row per (pair, mode, rule, beta, budget, seed, lam_ratio) in
-results/reweight/lambda_sweep.csv. Resumable per pair.
+Output: one row per (pair, rule, beta, lam_ratio) in
+results/reweight/lambda_sweep.csv. Resumable per pair: pairs already in the
+output file are skipped, so delete the file (or pass --output) to recompute.
 
 Usage:
     python scripts/run_reweight_sweep.py                  # 50 pairs
@@ -41,24 +36,17 @@ import time
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-import numpy as np
-import torch
 from tqdm import tqdm
 
 from src.utils import load_config, ensure_dir
 from src.data import generate_random_pairs
-from src.selection import select_topk, select_random
-from src.reweight import (
-    BETAS, LAM_RATIOS, WEIGHT_MODES, DEFAULT_WEIGHT_MODE,
-    score_to_weights, uniform_weights, anchored_sweep,
-)
+from src.reweight import BETAS, LAM_RATIOS, raw_power_weights, uniform_weights, anchored_sweep
 from src.training import _adaptive_reg
 from src.plot_utils import SCORE_RULES
-from run_sweep_exp1 import prepare_pair_context, _as_single_head   # same default lambda / scores code as exp1
+from src.pair_context import prepare_pair_context, load_feature_cache
 
 N_PAIRS = 50
-BUDGETS = [0.7, 0.5, 0.3]
-N_UNIFORM_SEEDS = 5
+W1_MULTIPLIER = 1e-3
 OUT_CSV = "results/reweight/lambda_sweep.csv"
 
 COLUMNS = ["pair_name", "rho_a", "rho_b", "regime", "N2", "C", "lam_ref", "lam_w1",
@@ -87,25 +75,14 @@ def sweep_rows(ctx, mode, rule, beta, budget, seed, X, Y, w, meta):
     return rows
 
 
-def run_pair(ctx, meta, betas=BETAS, budgets=BUDGETS):
+def run_pair(ctx, meta, betas=BETAS):
     X, Y = ctx.X2_train_fh, ctx.Y2_train_fh
     N = X.shape[0]
-    rows = []
-    # --- soft reweighting on the full sample ---
-    rows += sweep_rows(ctx, "reweight", "uniform", 0.0, 1.0, 0, X, Y, uniform_weights(N), meta)
+    rows = sweep_rows(ctx, "reweight", "uniform", 0.0, 1.0, 0, X, Y, uniform_weights(N), meta)
     for rule in SCORE_RULES:
         for beta in betas:
-            w = score_to_weights(ctx.all_scores[rule], beta, mode=meta["weight_mode"])
+            w = raw_power_weights(ctx.all_scores[rule], beta)
             rows += sweep_rows(ctx, "reweight", rule, beta, 1.0, 0, X, Y, w, meta)
-    # --- hard budgets ---
-    for B in budgets:
-        k = max(1, int(B * N))
-        for s in range(N_UNIFORM_SEEDS):
-            idx = select_random(N, k, seed=s)
-            rows += sweep_rows(ctx, "budget", "uniform", 0.0, B, s, X[idx], Y[idx], uniform_weights(k), meta)
-        for rule in SCORE_RULES:
-            idx = select_topk(ctx.all_scores[rule], k)
-            rows += sweep_rows(ctx, "budget", rule, 0.0, B, 0, X[idx], Y[idx], uniform_weights(k), meta)
     return rows
 
 
@@ -121,20 +98,10 @@ def main():
     p.add_argument("--config", default="configs/default.yaml")
     p.add_argument("--output", default=OUT_CSV)
     p.add_argument("--limit-pairs", type=int, default=None)
-    p.add_argument("--head", choices=["single", "multi"], default="single",
-                   help="single: shared 5-neuron head (paper convention); multi: disjoint 10-neuron head (Fig 4a)")
-    p.add_argument("--weights", choices=list(WEIGHT_MODES), default=DEFAULT_WEIGHT_MODE,
-                   help="raw: score^beta (paper convention); rank: percentile-rank^beta")
-    p.add_argument("--w1-multiplier", type=float, default=1e-3,
-                   help="task-1 head ridge = mult * tr(X1^T X1)/D (paper: 1e-3; main sweep: 1e-2)")
-    p.add_argument("--betas", type=float, nargs="+", default=BETAS)
-    p.add_argument("--budgets", type=float, nargs="+", default=BUDGETS)
     args = p.parse_args()
 
     cfg = load_config(args.config)
     pairs = generate_random_pairs(n_pairs=N_PAIRS, classes_per_task=5, seed=0)
-    if args.head == "single":
-        pairs = [_as_single_head(pr) for pr in pairs]
     if args.limit_pairs is not None:
         pairs = pairs[: args.limit_pairs]
 
@@ -144,11 +111,7 @@ def main():
     if not todo:
         return
 
-    cache = torch.load(cfg["paths"]["feature_cache"], weights_only=False)
-    train_feats = cache["train_features"].float()
-    train_labels = cache["train_labels"]
-    test_feats = cache["test_features"].float()
-    test_labels = cache["test_labels"]
+    train_feats, train_labels, test_feats, test_labels = load_feature_cache(cfg["paths"]["feature_cache"])
 
     ensure_dir(os.path.dirname(os.path.abspath(args.output)))
     new_file = not os.path.exists(args.output) or os.path.getsize(args.output) == 0
@@ -158,13 +121,11 @@ def main():
         if new_file:
             wr.writeheader()
         for pr in tqdm(todo, unit="pair"):
-            ctx = prepare_pair_context(pr, "random", train_feats, train_labels,
-                                       test_feats, test_labels,
-                                       ridge_schedule="fixed", lambda_multiplier=1e-2,
-                                       w1_multiplier=args.w1_multiplier)
-            meta = dict(head_mode=args.head, weight_mode=args.weights,
-                        lam_w1=_adaptive_reg(ctx.X1_train_fh, multiplier=args.w1_multiplier))
-            for row in run_pair(ctx, meta, betas=args.betas, budgets=args.budgets):
+            ctx = prepare_pair_context(pr, train_feats, train_labels, test_feats, test_labels,
+                                       lambda_multiplier=1e-2, w1_multiplier=W1_MULTIPLIER)
+            meta = dict(head_mode="single", weight_mode="raw",
+                        lam_w1=_adaptive_reg(ctx.X1_train_fh, multiplier=W1_MULTIPLIER))
+            for row in run_pair(ctx, meta):
                 wr.writerow(row)
             fh.flush()
     print(f"done in {time.time() - t0:.1f}s")

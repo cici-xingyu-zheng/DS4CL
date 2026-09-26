@@ -8,10 +8,9 @@ under gradient flow; hard selection at budget B is its sharpened limit. The
 fair theory-vs-experiment comparison therefore keeps every task-2 sample and
 reweights it by score.
 
-Weights (see raw_power_weights / rank_weights)
--------
-    raw  (default, paper convention): omega_i = s_i^beta / mean, s = clamp(sigma, 1e-12 mean|sigma|)
-    rank (earlier runs):              w_i = u_i^beta / mean,   u = percentile rank in (0, 1]
+Weights (raw_power_weights)
+---------------------------
+    omega_i = s_i^beta / mean,  s = clamp(sigma, 1e-12 mean|sigma|)
 beta = 1 is the theory case; beta in {2, 4} are sharpened stand-ins; the
 uniform baseline is w == 1 (beta = 0).
 
@@ -19,11 +18,14 @@ Solve (anchored at W1, ROW-MAJOR: X [N, D], W [C, D], predictions X @ W.T)
 -------------------------------------------------------------------------
     min_W  sum_i w_i ||W phi(x_i) - y_i||^2 + lambda ||W - W1||_F^2
     =>  (X.T diag(w) X + lambda I) V = X.T diag(w) Y + lambda V1,   V = W.T
+With G = X.T diag(w) X, H = X.T diag(w) Y and h = 1/lambda this is
+(I + h G) V = V1 + h H, i.e. exactly one backward-Euler step of size h of the
+task-2 gradient flow dV/dt = -(G V - H) started at V1.
 lambda -> inf recovers W1 (no forgetting, no task-2 learning); lambda -> 0 is
 the weighted least-squares fit on the row space of X with W1 kept on the
-null space. `src.training.train_sequential` is this solve with w == 1 in
-float32; here the sweep runs in float64 on CPU (one eigh per weighted Gram,
-then every lambda is a diagonal rescale).
+null space (the fixed point of that flow). The sweep runs in float64 on CPU:
+one eigh per weighted Gram, then every lambda is a diagonal rescale
+(flow_spectrum + anchored_heads_from_spectrum).
 
 Matched-eps2 gap
 ----------------
@@ -35,7 +37,7 @@ For a score run S and the uniform run U on the same pair:
   4. G = eps1_U - eps1_S,  G_rel = G / eps1_U   (> 0: S forgets less);
   5. normalise x per pair as u = (eps2 - eps2_min) / (eps2_max - eps2_min)
      from U's branch endpoints and interpolate onto a shared 41-point grid.
-Uniform against itself returns G == 0 exactly (checked in the plot script).
+Uniform against itself returns G == 0 exactly.
 """
 
 from typing import Dict, Optional, Tuple
@@ -44,14 +46,10 @@ import numpy as np
 import torch
 from scipy.stats import rankdata
 
-from .trajectory import flow_spectrum
-
 
 BETAS = [1.0, 2.0, 4.0]
-# lambda / lambda_ref, high -> low. Dense grid: 8 points per decade from 1e6 down to
-# 1e-3. The original 25-point grid [1e3, 1e-3] left u in (~0.16, 1) of the trade-off
-# curve with no sample (lambda/lambda_ref = 1e3 already sits at u ~ 0.1-0.16), so the
-# matched-eps2 gap there was pure linear interpolation to the W1 endpoint.
+# lambda / lambda_ref, high -> low: 8 points per decade from 1e6 down to 1e-3, i.e.
+# lambda = 1e4 .. 1e-5 x tr(X2^T X2)/D for lambda_ref = 1e-2 tr(X2^T X2)/D.
 LAM_RATIOS = np.logspace(6.0, -3.0, 73)
 U_GRID = np.linspace(0.0, 1.0, 41)
 REL_TOL = 1e-9        # overlap tolerance in matched_gap (see there)
@@ -67,24 +65,16 @@ def percentile_ranks(scores: torch.Tensor) -> np.ndarray:
     return rankdata(s, method="average") / len(s)
 
 
-def rank_weights(scores: torch.Tensor, beta: float) -> torch.Tensor:
-    """Percentile-rank weights w_i = u_i^beta / mean (float64). beta = 0 gives w == 1."""
-    u = percentile_ranks(scores)
-    w = u ** float(beta)
-    w = w / w.mean()
-    return torch.from_numpy(w).to(torch.float64)
-
-
 def raw_power_weights(scores: torch.Tensor, beta: float) -> torch.Tensor:
-    """Raw-score power weights (paper-experiment convention), float64:
+    """Raw-score power weights, float64:
 
         floor = 1e-12 * mean(|sigma|)
         s     = clamp(sigma, min=floor)
         omega = exp(beta * log s - max_i(beta * log s_i))     (overflow-safe s^beta)
         omega = omega * N / sum(omega)                         (sum N, i.e. mean 1)
 
-    Unlike the rank transform this keeps the score's own scale, so the
-    covariance tilt X.T diag(omega) X is the one the theory predicts.
+    This keeps the score's own scale, so the covariance tilt X.T diag(omega) X
+    is the one the theory predicts.
     """
     sig = np.asarray(scores.detach().cpu().numpy(), dtype=np.float64).reshape(-1)
     floor = 1e-12 * np.mean(np.abs(sig))
@@ -95,15 +85,6 @@ def raw_power_weights(scores: torch.Tensor, beta: float) -> torch.Tensor:
     return torch.from_numpy(w).to(torch.float64)
 
 
-WEIGHT_MODES = {"raw": raw_power_weights, "rank": rank_weights}
-DEFAULT_WEIGHT_MODE = "raw"
-
-
-def score_to_weights(scores: torch.Tensor, beta: float, mode: str = DEFAULT_WEIGHT_MODE) -> torch.Tensor:
-    """Dispatch: mode 'raw' (default, paper convention) or 'rank' (percentile ranks)."""
-    return WEIGHT_MODES[mode](scores, beta)
-
-
 def uniform_weights(n: int) -> torch.Tensor:
     return torch.ones(n, dtype=torch.float64)
 
@@ -112,27 +93,41 @@ def uniform_weights(n: int) -> torch.Tensor:
 # Weighted anchored solve
 # =====================================================================
 
-def train_weighted_anchored(
-    W1: torch.Tensor,        # [C, D]
-    X: torch.Tensor,         # [N, D]
-    Y: torch.Tensor,         # [N, C]
-    weights: torch.Tensor,   # [N]  (mean 1)
-    lam: float,
-) -> torch.Tensor:
-    """Direct float64 solve of (X.T diag(w) X + lam I) V = X.T diag(w) Y + lam V1.
+def flow_spectrum(X_sel, Y_sel, W1, weights=None, rel_tol: float = 1e-10):
+    """Eigendecompose G = X.T @ X once and return everything the solve needs.
 
-    Used for unit checks; the sweep uses `anchored_sweep` (one eigh, all lambdas).
-    Returns W [C, D] in float64.
+    Optional per-sample `weights` w (length N) give the WEIGHTED problem
+    G_w = X.T diag(w) X, H_w = X.T diag(w) Y, by scaling rows by sqrt(w).
+
+    Returns a dict with (all float64):
+        s     [D]   eigenvalues of G ascending
+        U     [D,D] eigenvectors (columns)
+        A1    [D,C] = U.T @ V1     (W1 in the eigenbasis, V1 = W1.T)
+        AH    [D,C] = U.T @ H
+        Astar [D,C] = AH/s on nz directions, 0 elsewhere (LS solution coeffs)
+        nz    [D]   bool mask s > tol
+        tol         max(s) * rel_tol   (rank tolerance)
+        trG         trace(G) = sum_i w_i ||x_i||^2
     """
-    Xd = X.to(torch.float64)
-    Yd = Y.to(torch.float64)
-    w = weights.to(torch.float64).unsqueeze(1)
-    V1 = W1.to(torch.float64).T
-    D = Xd.shape[1]
-    G = Xd.T @ (w * Xd)
-    H = Xd.T @ (w * Yd)
-    V = torch.linalg.solve(G + lam * torch.eye(D, dtype=torch.float64), H + lam * V1)
-    return V.T
+    X = X_sel.to(torch.float64)
+    Y = Y_sel.to(torch.float64)
+    if weights is not None:
+        rw = torch.sqrt(weights.to(torch.float64)).unsqueeze(1)     # [N,1]
+        X = rw * X
+        Y = rw * Y
+    G = X.T @ X                                   # [D,D]
+    H = X.T @ Y                                   # [D,C]
+    V1 = W1.to(torch.float64).T                   # [D,C]
+    s, U = torch.linalg.eigh(G)                   # ascending
+    s = torch.clamp(s, min=0.0)
+    tol = s[-1].item() * rel_tol
+    nz = s > tol
+    A1 = U.T @ V1                                 # [D,C]
+    AH = U.T @ H                                  # [D,C]
+    Astar = torch.zeros_like(AH)
+    Astar[nz] = AH[nz] / s[nz].unsqueeze(1)
+    return dict(s=s, U=U, A1=A1, AH=AH, Astar=Astar, nz=nz, tol=tol,
+                trG=float(torch.diagonal(G).sum()))
 
 
 def anchored_heads_from_spectrum(spec: Dict, lams: np.ndarray) -> torch.Tensor:

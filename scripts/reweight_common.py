@@ -1,5 +1,5 @@
 """
-Shared loading / gap-aggregation helpers for the plot_reweight_*.py scripts.
+Shared loading / gap-aggregation helpers for the CIFAR-100 plotting scripts.
 
 All matched-eps2 arithmetic lives in src/reweight.py; this module only
 slices results/reweight/lambda_sweep.csv into (lam, eps1, eps2) branches and
@@ -18,7 +18,6 @@ import pandas as pd
 import matplotlib.pyplot as plt
 
 from src.reweight import U_GRID, sweep_branch, matched_gap, gap_on_grid
-from src.plot_utils import COLORS, RULE_LABEL, setup_rcparams  # noqa: F401
 
 SWEEP_CSV = "results/reweight/lambda_sweep.csv"
 RULES = ["novelty", "residual"]
@@ -139,13 +138,18 @@ def out_dirs(stem):
     return ("figs_all",)
 
 
+def savefig_kw(ext):
+    """No creation timestamp in PDFs, so reruns are byte-identical."""
+    return {"metadata": {"CreationDate": None}} if ext == "pdf" else {}
+
+
 def save_both(fig, stem):
     """Save as .pdf and .png; see out_dirs() for which directories receive it."""
     for d in out_dirs(stem):
         os.makedirs(d, exist_ok=True)
         for ext in ("pdf", "png"):
             path = os.path.join(d, f"{stem}.{ext}")
-            fig.savefig(path, dpi=200, bbox_inches="tight")
+            fig.savefig(path, dpi=200, bbox_inches="tight", **savefig_kw(ext))
             print(f"  wrote {path}")
     plt.close(fig)
 

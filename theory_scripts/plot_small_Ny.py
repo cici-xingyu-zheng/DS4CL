@@ -55,7 +55,7 @@ def save(fig, name, outdir=None):
         os.makedirs(d, exist_ok=True)
         for ext in ("pdf", "png"):
             p = os.path.join(d, f"{name}.{ext}")
-            fig.savefig(p, bbox_inches="tight")
+            fig.savefig(p, bbox_inches="tight", metadata={"CreationDate": None} if ext == "pdf" else None)
             print(f"  wrote {p}")
     plt.close(fig)
 
@@ -159,6 +159,7 @@ def captions(res, outdir):
     tab = "; ".join(
         f"Ny = {r['Ny']}: conflict {g3(r['mean_rw'])}, agreement {g3(a['mean_rw'])}"
         for r, a in zip(sw["conflict"], sw["agreement"]))
+    c_big, a_big = sw["conflict"][-1], sw["agreement"][-1]
     write_caption(f"{STEM}_a", [
         f"{STEM}_a.{{pdf,png}} -- mean residual retention gap G (x 1e3) against Ny/Ns for a "
         f"conflict pair (rho_a, rho_b) = {tuple(res['pairs']['conflict'])} and an agreement pair "
@@ -170,9 +171,11 @@ def captions(res, outdir):
         f"Means (x 1e3): {tab}. Block theory: conflict {1e3 * sw['conflict'][0]['block']:+.2f}, "
         f"agreement {1e3 * sw['agreement'][0]['block']:+.2f}.",
         "Reading: G = 0 identically at Ny = 1 (R is rank one and reweighting only rescales the "
-        "single update direction); for every Ny >= 2 the mean gap has the predicted sign. "
-        "For Ny >~ Ns both curves plateau with the block-theory sign but about 8-10% smaller "
-        "in magnitude (-3.27e-3 and +2.23e-3 at Ny = 20000, Ns = 20), so Eq. (25) is the "
+        "single update direction); for every Ny >= 2 the mean gap at these two pairs has the "
+        "predicted sign. For Ny >~ Ns both curves approach a plateau with the block-theory sign "
+        f"but smaller in magnitude (at Ny = {c_big['Ny']}, the largest in the sweep: conflict "
+        f"{1e3 * c_big['mean_rw']:+.2f} vs block {1e3 * c_big['block']:+.2f}, agreement "
+        f"{1e3 * a_big['mean_rw']:+.2f} vs block {1e3 * a_big['block']:+.2f}), so Eq. (25) is the "
         "block-mean approximation, not the exact large-Ny limit. Under conflict the gap "
         "overshoots that plateau around Ny ~ 5; under agreement it rises monotonically.",
     ], outdir)
@@ -189,6 +192,16 @@ def captions(res, outdir):
         "reaches ~1 once Ny >~ Ns, and is lower under agreement, where the leading-order gap is "
         "smaller. This is why the empirical sections average over many task pairs.",
     ], outdir)
+    ra_g, rb_g = np.array(res["ra_grid"]), np.array(res["rb_grid"])
+    pred = np.sign(rb_g[None, :] - ra_g[:, None] / 2)
+
+    def n_agree(k):
+        G = np.array(res["plane"][k]["G"], dtype=float)
+        if G.shape != pred.shape:
+            G = G.T
+        m = pred != 0
+        return f"{int(np.sum(m & (np.sign(G) == pred)))}/{int(m.sum())}"
+    agree = "; ".join(f"Ny = {k}: {n_agree(k)}" for k in map(str, res["Ny_plane"][1:]))
     planes = "; ".join(
         f"Ny = {k}: {np.nanmean(np.array(res['plane'][k]['signacc'], dtype=float)):.2f}"
         for k in map(str, res["Ny_plane"][1:]))
@@ -202,8 +215,11 @@ def captions(res, outdir):
         f"averaged over off-boundary cells.",
         model,
         f"Mean sign accuracy over the plane: {planes}.",
-        "Reading: the zero crossing of the mean gap sits on rho_b = rho_a/2 at every Ny >= 2; "
-        "output dimension changes the magnitude of the gap, not its sign or the boundary.",
+        f"Off-boundary cells whose mean G has the sign of rho_b - rho_a/2: {agree}.",
+        "Reading: the mean gap is never positive below the boundary (conflict side), at any Ny. "
+        "Above it the predicted sign holds only once Ny is large: every disagreement is an "
+        "agreement-side cell with G < 0, i.e. at small Ny the zero crossing of the mean gap sits "
+        "above rho_b = rho_a/2 and moves down onto it as Ny grows (Ny = 1: G = 0 identically).",
     ], outdir)
 
 

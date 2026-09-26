@@ -15,8 +15,8 @@ Left-edge diagnostics for the matched-eps2 gap figure.
 
 Nothing here changes the averaging window or any reported gap number.
 
-Outputs: figs_paper/reweight_gap_edge_diag.{pdf,png}
-         results/reweight/gap_edge_diag.csv, results/reweight/gap_edge_u_lo.txt
+Outputs: results/reweight/gap_edge_diag.csv, results/reweight/gap_edge_u_lo.txt
+         working figure figs_all/reweight_gap_edge_diag.{pdf,png}
 
 Usage:
     python scripts/diagnose_gap_edge.py
