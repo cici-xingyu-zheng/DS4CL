@@ -10,15 +10,15 @@ costs Task 1.
 
 Task pairs are characterised by two scalars from the structured task model:
 
-- $\rho_a$ (feature correlation): overlap of the two tasks' principal subspaces.
-- $\rho_b$ (readout correlation): alignment of independently trained heads
+- $`\rho_a`$ (feature correlation): overlap of the two tasks' principal subspaces.
+- $`\rho_b`$ (readout correlation): alignment of independently trained heads
   inside that shared subspace.
 
-The regime boundary is $\rho_b = \rho_a / 2$: below it the pair is
+The regime boundary is $`\rho_b = \rho_a / 2`$: below it the pair is
 **task-conflict**, above it **task-agreement** (`catastrophic` / `benign` in the
 `regime` column of the result CSVs). The boundary is exact in the block-mean
-theory, which holds at large target dimension $N_y$. At small $N_y$ the
-residual rule's zero crossing sits above it (see the small-$N_y$ supplement
+theory, which holds at large target dimension $`N_y`$. At small $`N_y`$ the
+residual rule's zero crossing sits above it (see the small-$`N_y`$ supplement
 below).
 
 ## Scores
@@ -27,61 +27,61 @@ Two rules, plus a `random` baseline. `src/scores.py` returns exactly these.
 
 | id | definition | intuition |
 |----|-----------|-----------|
-| `residual` | $\dfrac{\|W_1\phi(x) - y\|^2}{\|\phi(x)\|^2}$ | hard examples: where the Task 1 head is already wrong. Theory: $s^\top R s$ |
-| `novelty` | $\dfrac{\|P_\perp \phi(x)\|^2}{\|\phi(x)\|^2}$ | energy outside the Task 1 subspace. Theory: $s^\top \Sigma_\perp s$ |
+| `residual` | $`\dfrac{\Vert W_1\phi(x) - y\Vert ^2}{\Vert \phi(x)\Vert ^2}`$ | hard examples: where the Task 1 head is already wrong. Theory: $`s^\top R s`$ |
+| `novelty` | $`\dfrac{\Vert P_\perp \phi(x)\Vert ^2}{\Vert \phi(x)\Vert ^2}`$ | energy outside the Task 1 subspace. Theory: $`s^\top \Sigma_\perp s`$ |
 
-$R$ is the Task 1 residual covariance and $P_\perp$ projects onto the complement
+$`R`$ is the Task 1 residual covariance and $`P_\perp`$ projects onto the complement
 of the Task 1 training subspace.
 
 ## The anchored solve
 
 Task 2 is learned with an **anchored** (proximal) ridge solve that shrinks
-toward the Task 1 head $W_1$, not toward zero:
+toward the Task 1 head $`W_1`$, not toward zero:
 
 $$(X_2^\top X_2 + \lambda I)\, V = X_2^\top Y_2 + \lambda V_1, \qquad V = W_2^\top,\ V_1 = W_1^\top$$
 
 It is implemented in `src/reweight.py` (`anchored_sweep`: one float64
-eigendecomposition of $X_2^\top X_2$ per run, then every $\lambda$ is a
+eigendecomposition of $`X_2^\top X_2`$ per run, then every $`\lambda`$ is a
 diagonal rescale).
 
-**Backward-Euler reading.** With $G = X_2^\top X_2$, $H = X_2^\top Y_2$ and
-$h = 1/\lambda$, the solve reads $(I + hG)V = V_1 + hH$, i.e.
-$V = V_1 + h(H - GV)$: exactly one implicit-Euler step of size $h$ of the
-Task 2 gradient flow $\dot V = -(GV - H)$ started at $V_1$.
+**Backward-Euler reading.** With $`G = X_2^\top X_2`$, $`H = X_2^\top Y_2`$ and
+$`h = 1/\lambda`$, the solve reads $`(I + hG)V = V_1 + hH`$, i.e.
+$`V = V_1 + h(H - GV)`$: exactly one implicit-Euler step of size $`h`$ of the
+Task 2 gradient flow $`\dot V = -(GV - H)`$ started at $`V_1`$.
 
-**$\lambda$ schedule.** The default
-$\lambda = 10^{-2}\,\mathrm{tr}(X_2^\top X_2)/D$ is computed once per pair on
+**$`\lambda`$ schedule.** The default
+$`\lambda = 10^{-2}\,\mathrm{tr}(X_2^\top X_2)/D`$ is computed once per pair on
 the full Task 2 training features and reused for every budget, method and
 seed.
 
 ## Reweighting vs hard selection
 
 The same solve handles reweighting, where each Task 2 sample
-is weighted by its score $\sigma_i$ (normalised to mean 1):
+is weighted by its score $`\sigma_i`$ (normalised to mean 1):
 
 $$(X^\top \mathrm{diag}(\sigma) X + \lambda I)\, V = X^\top \mathrm{diag}(\sigma) Y + \lambda V_1$$
 
-Uniform is $\sigma_i \equiv 1$. Hard selection at budget $B$ instead keeps the
-top-$k$ samples by score ($k = B N$) with equal weight.
+Uniform is $`\sigma_i \equiv 1`$. Hard selection at budget $`B`$ instead keeps the
+top-$`k`$ samples by score ($`k = B N`$) with equal weight.
 
-**Matched-$\epsilon_2$ comparison.** Each rule is swept over the full $\lambda$
-grid (73 log-spaced values from $10^{4}$ down to $10^{-5}$ times
-$\mathrm{tr}(X_2^\top X_2)/D$, bracketed by the exact limits $\lambda \to \infty$
-and $\lambda \to 0$), reduced to its monotone branch, and
+**Matched-$`\epsilon_2`$ comparison.** Each rule is swept over the full $`\lambda`$
+grid (73 log-spaced values from $`10^{4}`$ down to $`10^{-5}`$ times
+$`\mathrm{tr}(X_2^\top X_2)/D`$, bracketed by the exact limits $`\lambda \to \infty`$
+and $`\lambda \to 0`$), reduced to its monotone branch, and
 compared to uniform **at equal Task 2 test error**:
 
 $$G(\epsilon_2) = \epsilon_1^{\rm unif}(\epsilon_2) - \epsilon_1^{\rm rule}(\epsilon_2), \qquad G_{\rm rel} = G / \epsilon_1^{\rm unif}$$
 
-reported on a 41-point grid in $u$, the normalised position along uniform's
-reachable $\epsilon_2$ range. Positive $G$ means the rule forgets less than
+reported on a 41-point grid in $`u`$, the normalised position along uniform's
+reachable $`\epsilon_2`$ range. Positive $`G`$ means the rule forgets less than
 uniform at the same Task 2 performance.
 
 **Conventions of the shipped experiment** (`scripts/run_reweight_sweep.py`,
 `scripts/run_selection_sweep.py`): 50 random 5-class CIFAR-100 pairs, a single
-shared 5-neuron head, Task 1 ridge $10^{-3}\,\mathrm{tr}(X_1^\top X_1)/D$,
-reweighting with $\sigma_i^\beta$ for $\beta \in \{1, 2, 4\}$ ($\beta = 1$ in
-Fig. 4), fixed-$\lambda$ results at the default $\lambda$, and hard budgets
-$B \in \{0.7, 0.5, 0.3\}$.
+shared 5-neuron head, Task 1 ridge $`10^{-3}\,\mathrm{tr}(X_1^\top X_1)/D`$,
+reweighting with $`\sigma_i^\beta`$ for $`\beta \in \{1, 2, 4\}`$ ($`\beta = 1`$ in
+Fig. 4), fixed-$`\lambda`$ results at the default $`\lambda`$, and hard budgets
+$`B \in \{0.7, 0.5, 0.3\}`$.
 
 ## Reproducing the results
 
@@ -111,25 +111,25 @@ python theory_scripts/fig3_selection.py     # fig3
 Pass a directory as the first argument to write the figures there instead.
 
 All simulations use the linear teacher-student model: latent
-$s \sim \mathcal N(0, I_{N_s})$, features $x = A_\mu s \in \mathbb R^{N_x}$,
-targets $y = B_\mu s \in \mathbb R^{N_y}$, map entries $\mathcal N(0, 1/N_s)$.
-The first $d = \alpha N_s$ latent coordinates are shared between the two tasks:
-those columns of $A_2$ are coupled to $A_1$ at feature correlation $\rho_a$. The
-readout $B_2$ is coupled to $B_1$ at $\rho_b$ on all $N_s$ columns.
+$`s \sim \mathcal N(0, I_{N_s})`$, features $`x = A_\mu s \in \mathbb R^{N_x}`$,
+targets $`y = B_\mu s \in \mathbb R^{N_y}`$, map entries $`\mathcal N(0, 1/N_s)`$.
+The first $`d = \alpha N_s`$ latent coordinates are shared between the two tasks:
+those columns of $`A_2`$ are coupled to $`A_1`$ at feature correlation $`\rho_a`$. The
+readout $`B_2`$ is coupled to $`B_1`$ at $`\rho_b`$ on all $`N_s`$ columns.
 
 | | Fig. 2 (b, c, d) | Fig. 3 |
 |---|---|---|
-| latent dim $N_s$ | 8 | 50 |
-| shared latent dims $d$ ($\alpha = 0.5$) | 4 | 25 |
-| feature dim $N_x$ ($\gamma = N_s/N_x$) | 4000 ($\gamma = 0.002$) | 2000 ($\gamma = 0.025$) |
-| target dim $N_y$ | 256 | 120 |
-| $\rho_a$ | 0.9 | 0.9 (dial: 0.3, 0.5, 0.7, 0.9) |
-| $\rho_b$ (agreement / conflict) | 0.7 / 0.1 | 0.8 / 0.1 |
+| latent dim $`N_s`$ | 8 | 50 |
+| shared latent dims $`d`$ ($`\alpha = 0.5`$) | 4 | 25 |
+| feature dim $`N_x`$ ($`\gamma = N_s/N_x`$) | 4000 ($`\gamma = 0.002`$) | 2000 ($`\gamma = 0.025`$) |
+| target dim $`N_y`$ | 256 | 120 |
+| $`\rho_a`$ | 0.9 | 0.9 (dial: 0.3, 0.5, 0.7, 0.9) |
+| $`\rho_b`$ (agreement / conflict) | 0.7 / 0.1 | 0.8 / 0.1 |
 | latent samples drawn | pool of 300,000 per seed; 150,000 kept per rule | one pool of 200,000 |
-| how samples are kept | uniform: first 150k; reweighting: 150k resampled with replacement, $p_i \propto \sigma_i$ | reweighting: all 200k, weight $\sigma_i$; selection: top 30% by score (60,000) in the gap panels, a range of budgets in the third panel |
+| how samples are kept | uniform: first 150k; reweighting: 150k resampled with replacement, $`p_i \propto \sigma_i`$ | reweighting: all 200k, weight $`\sigma_i`$; selection: top 30% by score (60,000) in the gap panels, a range of budgets in the third panel |
 | repeats | 32 seeds (map draw + pool each) | 1 map draw (seed 1), 1 pool (seed 0) |
-| $\lambda$ grid (simulation) | 41 points, $\gamma^{-1} \cdot 10^{[-3, 3]}$ | $\gamma^{-1}(1-p)/p$: 12 points (markers), 40 (uniform reference), $p$ evenly spaced |
-| error bars | mean $\pm$ SEM over seeds | none (single draw) |
+| $`\lambda`$ grid (simulation) | 41 points, $`\gamma^{-1} \cdot 10^{[-3, 3]}`$ | $`\gamma^{-1}(1-p)/p`$: 12 points (markers), 40 (uniform reference), $`p`$ evenly spaced |
+| error bars | mean $`\pm`$ SEM over seeds | none (single draw) |
 
 Losses are evaluated as exact population quantities given the training
 covariance; there is no test-set sampling. Fig. 2 panels a, e, f and all of
@@ -147,11 +147,11 @@ python theory_scripts/plot_small_Ny.py   # fig_supp_small_Ny_{a,b,c}
 ```
 
 - **Finite pool** (`fig_supp_finite_n`): the matched-loss gap when the Task 2
-  covariance is estimated from $n$ samples rather than known exactly, for
-  $n/N_s \in \{2, \ldots, 100\}$ ($N_s = 200$, 12 pools per $n$).
+  covariance is estimated from $`n`$ samples rather than known exactly, for
+  $`n/N_s \in \{2, \ldots, 100\}`$ ($`N_s = 200`$, 12 pools per $`n`$).
 - **Small target dimension** (`fig_supp_small_Ny`): the residual gap with the
-  realised rank-$N_y$ score matrix instead of its block mean, against $N_y$
-  and over the $(\rho_a, \rho_b)$ plane ($N_s = 20$).
+  realised rank-$`N_y`$ score matrix instead of its block mean, against $`N_y`$
+  and over the $`(\rho_a, \rho_b)`$ plane ($`N_s = 20`$).
 
 Each figure has a `_caption.txt` sidecar in `figs_paper/` with the exact
 parameters and the numbers behind it.
@@ -164,20 +164,20 @@ fine classes, so each task has 2,500 training and 500 test images. Features are
 the 768-d CLS embedding of a frozen ViT-B/16.
 The two tasks share one 5-neuron linear head. Scores are computed on task-2
 training features, and eps1 / eps2 are task-1 / task-2 test MSE. The task-1
-subspace (for novelty, $\rho_a$ and $\rho_b$) is the top $k = 20$ principal
+subspace (for novelty, $`\rho_a`$ and $`\rho_b`$) is the top $`k = 20`$ principal
 components of the task-1 training features. Empirically (`src/subspace.py`,
 `src/pair_context.py`):
 
-- $\hat\rho_a$ is the mean of the canonical correlations above 0.3 between the
+- $`\hat\rho_a`$ is the mean of the canonical correlations above 0.3 between the
   top-20 principal subspaces of the two tasks' training features.
-- $\hat\rho_b$ is $\sqrt 2$ times the cosine between $W_1$ and an independently
-  trained Task 2 head (ridge at the default $\lambda$), both projected onto the
+- $`\hat\rho_b`$ is $`\sqrt 2`$ times the cosine between $`W_1`$ and an independently
+  trained Task 2 head (ridge at the default $`\lambda`$), both projected onto the
   task-1 subspace.
 
-**Step 1: features (once).** This downloads CIFAR-100 (~170 MB) into `data/` and
+**Step 1: features (once).** This downloads CIFAR-100 (about 170 MB) into `data/` and
 the pretrained ViT weights from Hugging Face. It needs a GPU (CUDA or Apple
 MPS; it falls back to CPU, slowly). It writes `cache/dino_features.pt`
-(~185 MB: 50,000 x 768 train, 10,000 x 768 test). Everything after this step
+(about 185 MB: 50,000 x 768 train, 10,000 x 768 test). Everything after this step
 runs on CPU. The backbone is timm's `vit_base_patch16_224`, which with the
 pinned timm resolves to the supervised `augreg2_in21k_ft_in1k` weights.
 Despite the file name `dino_features.pt`, these are **not** DINO
@@ -189,10 +189,10 @@ python -m src.backbone --output cache/dino_features.pt
 ```
 
 **Step 2: sweeps.** Each sweep is the anchored ridge solve over 73 log-spaced
-values of $\lambda$ from $10^{4}$ down to $10^{-5}$ times $\mathrm{tr}(X_2^\top X_2)/D$
-(8 per decade), bracketed by the exact limits $\lambda \to \infty$ (the head stays
-at $W_1$) and $\lambda \to 0$ (the gradient-flow fixed point: least squares on the
-Task 2 row space, $W_1$ elsewhere).
+values of $`\lambda`$ from $`10^{4}`$ down to $`10^{-5}`$ times $`\mathrm{tr}(X_2^\top X_2)/D`$
+(8 per decade), bracketed by the exact limits $`\lambda \to \infty`$ (the head stays
+at $`W_1`$) and $`\lambda \to 0`$ (the gradient-flow fixed point: least squares on the
+Task 2 row space, $`W_1`$ elsewhere).
 
 ```bash
 rm results/reweight/lambda_sweep.csv    # the sweep resumes per pair, see below
@@ -201,11 +201,11 @@ python scripts/run_selection_sweep.py   # ~3 min;  -> results/reweight/selection
 ```
 
 `run_reweight_sweep.py` covers reweighting (uniform, and novelty / residual at
-$\beta \in \{1, 2, 4\}$). It is resumable per pair: pairs already in the output
+$`\beta \in \{1, 2, 4\}`$). It is resumable per pair: pairs already in the output
 file are skipped, so without the `rm` it does nothing on a fresh clone (or pass
 `--output` to write elsewhere). `run_selection_sweep.py` covers hard selection
-at $B \in \{0.7, 0.5, 0.3\}$; its uniform-at-$B$ reference uses seed = pair
-index, and for the first 5 pairs $B = 0.3$ is repeated with three more seeds
+at $`B \in \{0.7, 0.5, 0.3\}`$; its uniform-at-$`B`$ reference uses seed = pair
+index, and for the first 5 pairs $`B = 0.3`$ is repeated with three more seeds
 as a sensitivity check. It rewrites its output on each run. Both accept
 `--limit-pairs N` for a quick smoke run.
 
@@ -226,5 +226,5 @@ python scripts/make_fig4.py --lambdas            # fig4c_lambda{100,10,1,0p1,0p0
 
 Step 3 takes about a minute. The committed `results/` already holds the Step 2
 outputs, so Step 3 can be run on a fresh clone without the feature cache.
-A bare `make_fig4.py` picks the median-$\rho_a$ pair for panel a; the paper's
+A bare `make_fig4.py` picks the median-$`\rho_a`$ pair for panel a; the paper's
 fig4a uses `--pair randpair_s2`.
