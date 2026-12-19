@@ -11,8 +11,8 @@ f : task plane, residual specific-block preference.           theory only
 Simulation = full pipeline on realized maps (open circles, mean +/- sem over
 seeds; all sampling rules share maps and latent pool within a seed).
 
-Each panel is written twice: annotated (fig2a) and annotation-free
-(fig2a_clean), via the ANNOT / SUF globals.
+The paper panels are the annotation-free versions (fig2a_clean ...). Pass
+--annotated to also write the versions with on-figure annotations (fig2a ...).
 
 Layout of this file:
     1. MODEL          closed-form theory (no plotting, no sampling)
@@ -376,12 +376,14 @@ def panel_plane(score, outdir, name):
 
 if __name__ == "__main__":
     import sys
-    outdir = sys.argv[1] if len(sys.argv) > 1 else None
+    args = [a for a in sys.argv[1:] if a != "--annotated"]
+    outdir = args[0] if args else None
+    variants = ((False, "_clean"),) + (((True, ""),) if "--annotated" in sys.argv else ())
     print("simulating agreement...")
     sim_agree = run_seeds(RA, RB_AGREE)
     print("simulating conflict...")
     sim_conf = run_seeds(RA, RB_CONF)
-    for annot, suf in ((True, ""), (False, "_clean")):
+    for annot, suf in variants:
         ANNOT, SUF = annot, suf       # module globals read by the panel functions
         print(f"rendering panels ({'annotated' if annot else 'clean'})...")
         panel_a(outdir)

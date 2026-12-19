@@ -2,10 +2,11 @@
 """
 Figures for the finite-sample validation (scripts_theory/run_finite_n.py).
 
-  figs_paper/ + figs_all/  fig_supp_finite_n  one panel: the two reweighting
-                           schemes on a linear axis, where the novelty sign
-                           flip is legible. Also written as fig_supp_finite_n_clean
-                           with the n -> infinity labels removed. 
+  figs_paper/ + figs_all/  fig_supp_finite_n_clean  one panel: the two
+                           reweighting schemes on a linear axis, where the
+                           novelty sign flip is legible. --annotated also
+                           writes fig_supp_finite_n, with the n -> infinity
+                           values labelled.
 
 Reads results/finite_n_gap.csv, so styling can be changed without rerunning.
 Error bars are the t-based 95% CI of the mean over pools
@@ -105,11 +106,13 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--csv", default=CSV)
     ap.add_argument("--outdir", default=None, help="override both dirs (testing)")
+    ap.add_argument("--annotated", action="store_true",
+                    help="also write fig_supp_finite_n with the n -> infinity labels")
     a = ap.parse_args()
     df = pd.read_csv(a.csv)
 
-    # annotated (default) and annotation-free, as fig2_model does with _clean
-    for suf, annot in (("", True), ("_clean", False)):
+    # the paper panel is the annotation-free one
+    for suf, annot in ((("_clean", False),) + ((("", True),) if a.annotated else ())):
         fig, ax = plt.subplots(figsize=(4.6, 3.6))
         panel_main(ax, df, annot=annot)
         if not annot:

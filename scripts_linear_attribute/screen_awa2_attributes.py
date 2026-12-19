@@ -14,7 +14,7 @@ The head-direction cosine is the per-attribute analogue of rho_b: how much two
 independently fitted readouts of the same attribute agree when trained on disjoint
 class sets.
 
-Outputs the ranked table (CSV + stdout) and a one-panel figure.
+Outputs the ranked table (CSV + stdout); --figure PATH also writes a one-panel figure.
 
 Usage:
     python scripts_linear_attribute/screen_awa2_attributes.py --awa-dir data/Animals_with_Attributes2 \
@@ -53,7 +53,7 @@ def main():
     add_model_args(p, dataset="awa2")
     p.add_argument("--awa-dir", default="data/Animals_with_Attributes2")
     p.add_argument("--output", default="results/attribute/awa2_attr_screen.csv")
-    p.add_argument("--figure", default="figs_all/awa2_attr_screen.pdf")
+    p.add_argument("--figure", default=None, help="also write a scatter figure of the screen to this path")
     p.add_argument("--n-splits", type=int, default=20)
     p.add_argument("--proj-dim", type=int, default=100)
     p.add_argument("--n-clusters", type=int, default=8)
@@ -115,7 +115,9 @@ def main():
     print(f"\ncorr(transferability, within_half_var) = {df.transferability.corr(df.within_half_var):+.3f}; "
           f"corr(transferability, cluster_eta2) = {df.transferability.corr(df.cluster_eta2):+.3f}")
 
-    # ---- one-panel figure
+    if not a.figure:
+        return
+    # ---- one-panel figure (opt-in, --figure)
     fig, ax = plt.subplots(figsize=(9.5, 6.0))
     gs = sorted(df.group.unique())
     cmap = plt.get_cmap("tab10")

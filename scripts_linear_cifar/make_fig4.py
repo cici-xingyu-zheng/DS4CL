@@ -18,8 +18,8 @@ Paper Fig. 4 panels (written to figs_paper/ and figs_all/):
   fig4c_eps2  companion of fig4c: the task-2 test-error penalty vs uniform at
              the same lambda.
 
-  --alts     fig4a_alt1..12: the fig4a panel for twelve more pairs (six rho_a
-             quantiles, six largest novelty advantages at the default lambda).
+  --fig11    fig11a_randpair_s17, fig11a_randpair_s42: the fig4a panel for two
+             of the three pairs of Fig. 11a. fig4c_eps2 is Fig. 11b.
 
 All panels share fonts and a 3.6-inch height.
 
@@ -27,7 +27,7 @@ Needs results/reweight/gap_edge_u_lo.txt and selection_gap_u_lo.txt, written
 by diagnose_gap_edge.py and plot_selection_gap.py.
 
 Usage:
-    python scripts_linear_cifar/make_fig4.py [--pair randpair_sN] [--alts] [--flat]
+    python scripts_linear_cifar/make_fig4.py [--pair randpair_sN] [--fig11] [--flat]
 """
 
 import argparse
@@ -38,7 +38,6 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import numpy as np
-import pandas as pd
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
@@ -58,12 +57,12 @@ SEL_CSV = "results/reweight/selection_sweep.csv"
 RW_U_LO = "results/reweight/gap_edge_u_lo.txt"
 SEL_U_LO = "results/reweight/selection_gap_u_lo.txt"
 EC = "#404040"
+FIG11_PAIRS = ("randpair_s17", "randpair_s42")   # two of the three pairs of Fig. 11a
 GROUPS = [("reweight", 1.0), ("budget", 0.7), ("budget", 0.5), ("budget", 0.3)]
 
 
 def glabel(mode, val):
     return "reweighting" if mode == "reweight" else f"B = {int(round(val * 100))}%"
-
 
 
 # =====================================================================
@@ -124,33 +123,6 @@ def fig4a(pair, stem="fig4a", why=None):
     save_both(fig, stem)
     print(f"{stem}: pair {pair}, rho_a {per[pair]:.3f}, rho_b {rho_b:.3f}, novelty adv at default lambda {adv['novelty']:+.4f}, "
           f"residual {adv['residual']:+.4f}")
-
-
-def fig4a_alts():
-    """The six rho_a-quantile pairs and the six pairs with the largest novelty
-    advantage at the default lambda, in
-    that order, without duplicates, rendered in the fig4a style as fig4a_alt<i>."""
-    df = tr.load_dense()
-    per = df.groupby("pair_name").rho_a.first()
-    adv_nov = pd.Series({p: tr.adv_at_lambda0(df, p, "novelty") for p in per.index})
-    picks = []
-    used = set()
-    for q in np.linspace(0, 1, 6):
-        target = np.quantile(per.values, q)
-        order = (per - target).abs().sort_values().index
-        p = next(x for x in order if x not in used)
-        used.add(p)
-        picks.append((p, f"the pair closest to the rho_a quantile {q:.1f}"))
-    for p in adv_nov.sort_values(ascending=False).index[:6]:
-        if p not in used:
-            used.add(p)
-            picks.append((p, "among the six largest novelty advantages at the default lambda"))
-        else:
-            picks[[x[0] for x in picks].index(p)] = (p, picks[[x[0] for x in picks].index(p)][1]
-                                                     + "; also among the six largest novelty advantages at the default lambda")
-    print(f"alt panels: {len(picks)} distinct pairs")
-    for i, (p, why) in enumerate(picks, start=1):
-        fig4a(p, stem=f"fig4a_alt{i}", why=why)
 
 
 # =====================================================================
@@ -308,13 +280,14 @@ def fig4c(lam_ratio=1.0, stem="fig4c", flat=False, metric="eps1"):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--pair", default=None, help="pair id for panel a (default: median rho_a)")
-    ap.add_argument("--alts", action="store_true",
-                    help="only render the fig4a_alt<i> panels (rho_a-quantile and largest-advantage pairs)")
+    ap.add_argument("--fig11", action="store_true",
+                    help="only render the fig4a-style panels for the Fig. 11a pairs (fig11a_<pair>)")
     ap.add_argument("--flat", action="store_true", help="4c: flat rule colours instead of flare/crest shades")
     args = ap.parse_args()
     setup_rcparams()
-    if args.alts:
-        fig4a_alts()
+    if args.fig11:
+        for p in FIG11_PAIRS:
+            fig4a(p, stem=f"fig11a_{p}")
         return
     fig4a(args.pair)
     fig4b()
