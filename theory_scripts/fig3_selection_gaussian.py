@@ -1,8 +1,9 @@
 """
 Figure 3: direct Gaussian covariance prediction, without moment calibration.
 
-Based on the original Figure 3 script (fig3_selection.py). The map draws, latent draw order,
-loss calculation, parameter grids, colors, and three-panel layout are preserved.
+One fixed map draw (seed 1) and one latent pool (seed 0); the statement order
+inside simulate() fixes how the two generators are consumed, so reordering it
+changes the figure.
 
 Hard-selection theory uses only the realized score matrix M and budget B:
     z_B = Phi^{-1}(1-B)

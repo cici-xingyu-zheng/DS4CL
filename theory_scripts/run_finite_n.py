@@ -7,7 +7,7 @@ Everything the paper's theory says about reweighting is a statement about the
 population covariance. This experiment asks at what n that statement starts to
 hold, and what the pure cost of a finite pool is on its own.
 
-Model (same teacher-student setup as fig2_model.py / fig3_selection.py, at a
+Model (same teacher-student setup as fig2_model.py / fig3_selection_gaussian.py, at a
 much larger latent dimension):
 
     s ~ N(0, I_Ns),  x = A_mu s,  y* = B_mu s,  all map entries N(0, 1/Ns)

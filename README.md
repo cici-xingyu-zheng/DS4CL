@@ -105,7 +105,6 @@ GPU. Together they run in under a minute on a laptop CPU.
 ```bash
 python theory_scripts/fig1_reweighting.py   # fig1b_1d
 python theory_scripts/fig2_model.py         # fig2a..fig2f (+ _clean variants)
-python theory_scripts/fig3_selection.py     # fig3
 ```
 
 Pass a directory as the first argument to write the figures there instead.
