@@ -184,7 +184,8 @@ fine-tuning), which is what the pinned `timm==1.0.25` loads for that name; the
 feature is the 768-d CLS embedding. Images are resized to 224 and normalised
 with the ImageNet mean and std (`src/data.py::load_cifar100`). The "dino" in
 `cache/dino_features.pt` is historical: these are not DINO self-supervised
-weights.
+weights. Features extracted on other hardware agree with the reference cache to
+about four significant figures, not bit for bit.
 
 **Step 1: features (once).** This downloads CIFAR-100 (about 170 MB) into `data/` and
 the pretrained ViT weights from Hugging Face. It needs a GPU (CUDA or Apple
