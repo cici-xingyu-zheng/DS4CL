@@ -181,15 +181,19 @@ components of the task-1 training features. Empirically (`src/subspace.py`,
   trained Task 2 head (ridge at the default $`\lambda`$), both projected onto the
   task-1 subspace.
 
+**Features.** The backbone is timm's `vit_base_patch16_224` with the
+`augreg2_in21k_ft_in1k` weights (supervised: ImageNet-21k pretraining, ImageNet-1k
+fine-tuning), which is what the pinned `timm==1.0.25` loads for that name; the
+feature is the 768-d CLS embedding. Images are resized to 224 and normalised
+with the ImageNet mean and std (`src/data.py::load_cifar100`). The "dino" in
+`cache/dino_features.pt` is historical: these are not DINO self-supervised
+weights.
+
 **Step 1: features (once).** This downloads CIFAR-100 (about 170 MB) into `data/` and
 the pretrained ViT weights from Hugging Face. It needs a GPU (CUDA or Apple
 MPS; it falls back to CPU, slowly). It writes `cache/dino_features.pt`
 (about 185 MB: 50,000 x 768 train, 10,000 x 768 test). Everything after this step
-runs on CPU. The backbone is timm's `vit_base_patch16_224`, which with the
-pinned timm resolves to the supervised `augreg2_in21k_ft_in1k` weights.
-Despite the file name `dino_features.pt`, these are **not** DINO
-self-supervised weights. Images are resized to 224 and normalised with the
-ImageNet mean / std (`src/data.py::load_cifar100`).
+runs on CPU.
 
 ```bash
 python -m src.backbone --output cache/dino_features.pt
