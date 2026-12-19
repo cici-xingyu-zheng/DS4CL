@@ -6,3 +6,4 @@ figs_all/
 .DS_Store
 __pycache__/
 *.pyc
+results/attribute/
