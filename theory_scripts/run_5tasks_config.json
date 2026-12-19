@@ -1,0 +1,16 @@
+{
+  "_comment": "Five-task reweighting simulation. Model constants (NS, GAMMA, NY, ALPHA, RA, RB_AGREE, RB_CONF) are NOT repeated here: run_5tasks.py imports them from fig2_model.py so the two cannot drift. Lambdas are in PAPER units (p_s = 1/(1+lambda) for uniform); fig2_model.py's `lam` is lambda / GAMMA.",
+  "n_tasks": 5,
+  "switch_at_task": 4,
+  "loadings": "constant",
+  "eval_seeds": [1001, 1100],
+  "calib_seeds": [1, 32],
+  "lam_grid_log10": [-3.0, 3.0, 41],
+  "lam_grid_dense_log10": [-2.0, 2.0, 161],
+  "_lam_grid_note": "union of the coarse Fig. 2 grid (0.15 decade) and a dense 0.025-decade grid on [1e-2, 1e2]; the dense part is needed because matched-loss gaps interpolate along curved trade-off curves, and at 0.15 decade linear interpolation biased the stage-2 gaps by up to 0.3e-2 against the exact two-task calibration",
+  "lam_main": 0.5,
+  "lam_sensitivity": [0.16666666666666666, 1.5],
+  "calib_lam_dense_log10": [-2.0, 2.0, 321],
+  "rank_rtol": 1e-10,
+  "zero_score_rtol": 1e-12
+}
