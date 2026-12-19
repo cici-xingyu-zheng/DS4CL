@@ -24,14 +24,12 @@ map realizations, or budgets.
 
 Run from the repo root:
     python scripts_theory/fig3_selection_gaussian.py [output_directory]
-Default output: the figure fig3_gaussian.pdf/png goes to figs_all/ (working
-copy only, never figs_paper/), and the numerics diagnostics.csv,
-curve_data.npz, metadata.json go to results/fig3_gaussian/. Passing an
-output_directory sends all of them there instead. No paper figure or
-manuscript is overwritten. Requires NumPy, SciPy, Matplotlib and Seaborn.
+Writes the numerics diagnostics.csv, curve_data.npz and metadata.json to
+results/fig3_gaussian/ (or to output_directory). The paper figure is assembled
+by fig3c_gap_vs_budget.py, which draws panels a and b with make_figure() here.
+Requires NumPy, SciPy, Matplotlib and Seaborn.
 """
 
-import os
 import csv
 import json
 from pathlib import Path
@@ -274,15 +272,6 @@ LS = {"rw": (0, (5, 3)), "sel": "-"}
 LW = {"rw": 1.8, "sel": 2.4}
 
 
-def save(fig, name, outdir):
-    """Save separate comparison artifacts; never overwrite the original Figure 3."""
-    outdir = Path(outdir)
-    outdir.mkdir(parents=True, exist_ok=True)
-    fig.savefig(outdir / f"{name}.pdf")
-    fig.savefig(outdir / f"{name}.png", dpi=160)
-    plt.close(fig)
-
-
 def save_numeric(data, outdir):
     """Save predictions and measurements separately for a reproducible audit."""
     outdir = Path(outdir)
@@ -373,13 +362,8 @@ def make_figure(data):
 
 if __name__ == "__main__":
     import sys
-    if len(sys.argv) > 1:
-        fig_dir = data_dir = Path(sys.argv[1])
-    else:
-        fig_dir, data_dir = FIG_DIR, DATA_DIR
+    data_dir = Path(sys.argv[1]) if len(sys.argv) > 1 else DATA_DIR
     print("simulating...")
     data = simulate()
     save_numeric(data, data_dir)
-    print("rendering...")
-    save(make_figure(data), "fig3_gaussian", fig_dir)
-    print(f"done: figure -> {fig_dir.resolve()}, numerics -> {data_dir.resolve()}")
+    print(f"done: numerics -> {data_dir}")

@@ -5,12 +5,7 @@ Figures for the finite-sample validation (scripts_theory/run_finite_n.py).
   figs_paper/ + figs_all/  fig_supp_finite_n  one panel: the two reweighting
                            schemes on a linear axis, where the novelty sign
                            flip is legible. Also written as fig_supp_finite_n_clean
-                           with the n -> infinity labels removed. Top-25%
-                           selection is ~400x larger and lives in the full
-                           figure instead.
-  figs_all/                fig_supp_finite_n_full  that panel plus the diagnostic:
-                           the finite-pool common-mode cost against a 1/n
-                           guide, and the top-25% curve, both on symlog.
+                           with the n -> infinity labels removed. 
 
 Reads results/finite_n_gap.csv, so styling can be changed without rerunning.
 Error bars are the t-based 95% CI of the mean over pools
@@ -106,56 +101,6 @@ def panel_main(ax, df, annot=True):
     ax.legend(frameon=False, loc="lower right")
 
 
-def panel_diag(ax, df):
-    k, m, e = stats(df, "unif_vs_inf")
-    ax.errorbar(k, m, yerr=e, marker="s", ms=6, capsize=4, lw=1.8,
-                elinewidth=1.5, capthick=1.5,
-                color=C_UNIF, label=LABEL["unif_vs_inf"], zorder=3)
-    guide = m[0] * (k[0] / k)                      # 1/n through the first point
-    ax.plot(k, guide, ls=":", lw=1.2, color="black", alpha=0.7,
-            label=r"$\propto 1/n$ guide", zorder=2)
-    k2, m2, e2 = stats(df, "top25_novelty")
-    ax.errorbar(k2, m2, yerr=e2, marker="o", ms=6, capsize=4, lw=1.8,
-                elinewidth=1.5, capthick=1.5,
-                color=C_TOP, label=LABEL["top25_novelty"], zorder=3)
-    ax.axhline(0.0, color="black", lw=0.8, zorder=1)
-    ax.set_xscale("log"); ax.set_yscale("symlog", linthresh=10)
-    ax.set_xlabel(r"$n / N_s$")
-    ax.set_ylabel(r"$G$ at matched $\mathcal{L}_2$   ($\times 10^{-4}$, symlog)")
-    ax.legend(frameon=False, loc="lower right")
-
-
-def write_caption(name, df, dirs):
-    n_pools = int(df[np.isfinite(df.n_over_ns)].groupby(["n_over_ns", "scheme"]).size().max())
-    lines = [
-        f"{name}.{{pdf,png}} -- finite-sample validation of the matched-loss retention gap. "
-        f"x is n/N_s, the pool size in samples per latent dimension; that is the scale on which "
-        f"empirical-covariance noise is dimensionless, since it scales as sqrt(N_s/n). "
-        f"y is G at the matched task-2 loss L2* = {df.L2_star.iloc[0]:.6f} (the p_s = 2/3 point), "
-        f"in units of 1e-4. Positive G means the scheme forgets less than uniform at the same "
-        f"task-2 loss.",
-        f"Model: Ns = 200, gamma = 0.05 (Nx = 4000), Ny = 1600, alpha = 0.5, rho_a = 0.8, "
-        f"rho_b = 0.2, so eta_s = {df.eta_s.iloc[0]:.2f}, the residual-harmful regime. One map "
-        f"draw (seed 0); {n_pools} independent latent pools per n (seeds 1000+). Points are the "
-        f"mean over pools, bars are the t-based 95% CI of the mean (resampling unit = pool).",
-        "Each reweighting scheme is compared against uniform ON THE SAME POOL, so the common-mode "
-        "cost of a finite pool cancels. That cost is shown separately as 'uniform: finite vs "
-        "infinite n', which decays as 1/n.",
-        "Losses are exact population quantities given the training covariance: only the pool is "
-        "random, and there is no test-set sampling. Dashed horizontals are the infinite-sample "
-        "asymptotes from the exact reweighted covariance C = I + 2M/tr(M).",
-        "Reading: the reweighting gaps converge to their asymptotes from below and the novelty "
-        "gap CHANGES SIGN below roughly n/Ns = 5, so at small pools score-proportional "
-        "reweighting hurts retention rather than helping. Top-25% hard selection is far more "
-        "fragile still, at about -1.4e-1 at n/Ns = 2.",
-    ]
-    for d in dirs:
-        p = os.path.join(d, f"{name}_caption.txt")
-        with open(p, "w") as fh:
-            fh.write("\n".join(lines) + "\n")
-        print(f"  wrote {p}")
-
-
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--csv", default=CSV)
@@ -171,15 +116,6 @@ def main():
             ax.set_title("")
         fig.tight_layout()
         save(fig, f"fig_supp_finite_n{suf}", paper=True, outdir=a.outdir)
-    write_caption("fig_supp_finite_n", df, [a.outdir] if a.outdir else [FIGS_PAPER, FIGS_ALL])
-
-    fig, axes = plt.subplots(1, 2, figsize=(9.6, 3.7))
-    panel_main(axes[0], df)
-    panel_diag(axes[1], df)
-    axes[0].set_title("(a) reweighting", fontsize=10)
-    axes[1].set_title("(b) finite-pool cost and hard selection", fontsize=10)
-    fig.tight_layout()
-    save(fig, "fig_supp_finite_n_full", paper=False, outdir=a.outdir)
 
 
 if __name__ == "__main__":

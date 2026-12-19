@@ -1,27 +1,13 @@
 #!/usr/bin/env python3
 """
-Trade-off plot: eps1 (task-1 test loss) vs eps2 (task-2 test loss) along the
-anchored lambda sweep, soft reweighting at beta = 1, read from
-results/reweight/lambda_sweep.csv (lambda from 1e4 down to 1e-5 x tr(X2^T X2)/D,
-8 points per decade, plus the lambda = inf / 0 endpoints).
+Helpers for the trade-off panels of make_fig4.py: eps1 (task-1 test loss) vs
+eps2 (task-2 test loss) along the anchored lambda sweep, soft reweighting at
+beta = 1, read from results/reweight/lambda_sweep.csv (lambda from 1e4 down to
+1e-5 x tr(X2^T X2)/D, 8 points per decade, plus the lambda = inf / 0 endpoints).
 
-Also the helper module for make_fig4.py (curve, adv_at_lambda0, zoom_window).
-
-Two working figures (figs_all/ only), square panels, 2 x 3 pairs each:
-  reweight_tradeoff_rho   six pairs spanning the rho_a range (quantiles 0..1)
-  reweight_tradeoff_gap   the six pairs with the largest novelty-vs-uniform
-                          eps1 advantage at the default lambda
-
-Markers: black star = lambda -> inf (W1, shared by all rules); open circle =
-lambda -> 0 (weighted LS); filled diamond = the default lambda
-1e-2 tr(X2^T X2)/D. The inset zooms on the largest matched-eps2 gap inside
-u in [0.1, 0.6].
-
-Usage:
-    python scripts_linear_cifar/plot_reweight_tradeoff.py
+Provides load_dense, curve, adv_at_lambda0 and zoom_window. Not run directly.
 """
 
-import argparse
 import os
 import sys
 
@@ -30,14 +16,9 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import numpy as np
 import pandas as pd
-import matplotlib
-matplotlib.use("Agg")
-import matplotlib.pyplot as plt
-from matplotlib.lines import Line2D
 
-from src.plot_utils import COLORS, RULE_LABEL, setup_rcparams
 from src.reweight import monotone_branch, matched_gap
-from reweight_common import RULES, U_WINDOW, SWEEP_CSV, save_both
+from reweight_common import RULES, U_WINDOW, SWEEP_CSV
 
 BETA = 1.0
 RULE_ORDER = ["uniform"] + RULES
@@ -100,98 +81,6 @@ def zoom_window(df, pair):
     return (max(e2min, e2c - hx), min(e2max, e2c + hx)), (e1c - hy, e1c + hy)
 
 
-def draw_curves(ax, df, pair, marker_size=2.2, lw=1.5):
-    for rule in RULE_ORDER:
-        lr, e1, e2 = curve(df, pair, rule)
-        c = COLORS[rule]
-        ax.plot(e2, e1, "-", color=c, lw=lw, marker="o", ms=marker_size, mew=0, zorder=3)
-        ax.plot(e2[-1], e1[-1], marker="o", ms=7, mfc="white", mec=c, mew=1.6, ls="none", zorder=5)
-        m = np.isclose(lr, 1.0)
-        ax.plot(e2[m], e1[m], marker="D", ms=5.5, color=c, mec="black", mew=0.6, ls="none", zorder=6)
-    _, e1, e2 = curve(df, pair, "uniform")
-    ax.plot(e2[0], e1[0], marker="*", ms=11, color="black", ls="none", zorder=7)
-
-
-def make_figure(df, picks, stem, suptitle):
-    """picks: list of (pair, subtitle) with len 6 -> 2 x 3 square panels."""
-    nrow, ncol = 2, 3
-    fig, axes = plt.subplots(nrow, ncol, figsize=(3.6 * ncol, 3.75 * nrow))
-    for ax, (pair, sub) in zip(axes.ravel(), picks):
-        draw_curves(ax, df, pair)
-        ax.set_box_aspect(1)
-        ax.set_title(sub, fontsize=8.5)
-        zw = zoom_window(df, pair)
-        if zw is not None:
-            (x0, x1), (y0, y1) = zw
-            ins = ax.inset_axes([0.47, 0.45, 0.5, 0.5])
-            draw_curves(ins, df, pair, marker_size=1.8, lw=1.2)
-            ins.set_xlim(x0, x1)
-            ins.set_ylim(y0, y1)
-            ins.tick_params(labelsize=6)
-            ins.set_facecolor("white")
-            ins.grid(True, alpha=0.4, color="0.8")
-            for sp in ins.spines.values():
-                sp.set_visible(True)
-                sp.set_color("0.4")
-                sp.set_linewidth(0.8)
-            ax.indicate_inset_zoom(ins, edgecolor="black", alpha=0.5)
-    for ax in axes[-1]:
-        ax.set_xlabel(r"$\epsilon_2$ (task-2 test MSE)")
-    for ax in axes[:, 0]:
-        ax.set_ylabel(r"$\epsilon_1$ (task-1 test MSE)")
-
-    handles = [Line2D([], [], color=COLORS[r], lw=2, label=RULE_LABEL[r]) for r in RULE_ORDER]
-    handles += [
-        Line2D([], [], marker="*", color="black", ls="none", ms=10, label=r"$\lambda\to\infty$ ($W_1$)"),
-        Line2D([], [], marker="D", color="0.5", mec="black", ls="none", ms=6, label=r"default $\lambda$"),
-        Line2D([], [], marker="o", mfc="white", mec="black", mew=1.4, ls="none", ms=7,
-               label=r"$\lambda\to 0$ (weighted LS)"),
-    ]
-    fig.legend(handles=handles, loc="lower center", bbox_to_anchor=(0.5, -0.045), ncol=6, frameon=False)
-    fig.suptitle(suptitle, fontsize=10.5, y=1.0)
-    fig.tight_layout()
-    save_both(fig, stem)
-
-
 # =====================================================================
 # Main
 # =====================================================================
-
-def main():
-    argparse.ArgumentParser(description=__doc__.splitlines()[1]).parse_args()
-    setup_rcparams()
-    df = load_dense()
-
-    per = df.groupby("pair_name").rho_a.first()
-    pairs = list(per.index)
-    adv_nov = pd.Series({p: adv_at_lambda0(df, p, "novelty") for p in pairs})
-    adv_res = pd.Series({p: adv_at_lambda0(df, p, "residual") for p in pairs})
-    tab = pd.DataFrame({"rho_a": per, "nov_adv": adv_nov, "res_adv": adv_res})
-    tab = tab.sort_values("rho_a")
-    print("per-pair rho_a and eps1 advantage over uniform at the default lambda (reweight beta=1):")
-    print(tab.to_string(float_format=lambda v: f"{v:+.3f}"))
-
-    def subtitle(p):
-        return (f"{p}   " + r"$\hat\rho_a$" + f" = {per[p]:.3f}" + "\n"
-                + r"novelty adv. at default $\lambda$: " + f"{adv_nov[p]:+.1%}")
-
-    # Figure 1: six pairs spanning rho_a (quantiles 0, .2, .4, .6, .8, 1)
-    picks, used = [], set()
-    for q in np.linspace(0, 1, 6):
-        target = np.quantile(per.values, q)
-        order = (per - target).abs().sort_values().index
-        p = next(x for x in order if x not in used)
-        used.add(p)
-        picks.append((p, subtitle(p)))
-    make_figure(df, picks, "reweight_tradeoff_rho",
-                r"Soft reweighting, $\beta=1$: six pairs spanning $\hat\rho_a$ "
-                r"($\lambda$ over 9 decades, 8 pts/decade)")
-
-    # Figure 2: six pairs with the largest novelty advantage at the default lambda
-    top = adv_nov.sort_values(ascending=False).index[:6]
-    make_figure(df, [(p, subtitle(p)) for p in top], "reweight_tradeoff_gap",
-                r"Soft reweighting, $\beta=1$: six pairs with the largest novelty gap at default $\lambda$")
-
-
-if __name__ == "__main__":
-    main()

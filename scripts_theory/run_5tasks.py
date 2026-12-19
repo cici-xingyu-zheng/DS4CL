@@ -44,7 +44,7 @@ Outputs (results/5tasks/):
 
 Usage (repo root):
     python scripts_theory/run_5tasks.py
-    python scripts_theory/plot_5tasks.py
+    python scripts_theory/plot_5tasks_manuscript_lambda.py
 """
 
 import csv
@@ -524,7 +524,7 @@ def main():
                                         f"{res['shared_frac'][c, k, m, il, t]:.10g}"])
     print(f"  wrote {path}")
     meta = dict(
-        command="python scripts_theory/run_5tasks.py && python scripts_theory/plot_5tasks.py",
+        command="python scripts_theory/run_5tasks.py && python scripts_theory/plot_5tasks_manuscript_lambda.py",
         model_from="scripts_theory/fig2_model.py",
         NS=NS, NX=NX, NY=NY, D=D, GAMMA=GAMMA, rho_a=RA,
         rho_b_agree=RB_AG, rho_b_conflict=RB_CF, q_switch=RB_CF / RB_AG,

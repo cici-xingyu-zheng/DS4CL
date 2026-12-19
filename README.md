@@ -94,8 +94,8 @@ pip install -r requirements.txt
 
 All commands run from the repo root. Every script is deterministic (fixed
 seeds), so a rerun reproduces the committed results and figures byte for byte.
-Paper figures go to `figs_paper/`; every script also writes a working copy (and
-a few extra diagnostic figures) to `figs_all/`, which is not tracked.
+Paper figures go to `figs_paper/`; every script also writes a working copy to
+`figs_all/`, which is not tracked.
 
 ### Theory and simulation (Figures 1-3)
 
@@ -159,9 +159,6 @@ python scripts_theory/plot_5tasks_manuscript_lambda.py  # figs_all/5tasks_matche
 - **Five tasks** (`5tasks_matched_2row`): task-1 and average past-task loss gaps
   at matched current-task loss for agreement, conflict and switching sequences
   (the Fig. 2 model, 100 realizations, settings in `run_5tasks_config.json`).
-
-Each figure has a `_caption.txt` sidecar in `figs_paper/` with the exact
-parameters and the numbers behind it.
 
 ### CIFAR-100 experiments (Figures 4, 10, 13)
 
@@ -232,7 +229,6 @@ python scripts_linear_cifar/plot_selection_gap.py
 # Figure 4
 python scripts_linear_cifar/make_fig4.py --pair randpair_s2   # fig4a, fig4b, fig4c, fig4c_eps2 (task-2 penalty)
 python scripts_linear_cifar/make_fig4.py --alts               # fig4a_alt1..12 (alternative pairs for panel a)
-python scripts_linear_cifar/make_fig4.py --lambdas            # fig4c_lambda{100,10,1,0p1,0p01}: 100x .. 0.01x the default lambda
 ```
 
 Step 3 takes about a minute. The committed `results/` already holds the Step 2
@@ -249,7 +245,6 @@ python scripts_linear_cifar/plot_rho_density.py            # rho_density
 # Fig. 13: five-task sequences. Needs the feature cache; run in this order,
 # results/five_task_cifar/ is not committed.
 python scripts_linear_cifar/run_5task_cifar.py             # ~4 min; -> results/five_task_cifar/
-python scripts_linear_cifar/plot_5task_cifar_settings.py   # -> results/five_task_cifar/settings_u.csv
 python scripts_linear_cifar/run_5task_cifar_x1scale.py     # ~1 min; 5tasks_cifar_matched_x1scale
 ```
 

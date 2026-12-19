@@ -18,20 +18,16 @@ Paper Fig. 4 panels (written to figs_paper/ and figs_all/):
   fig4c_eps2  companion of fig4c: the task-2 test-error penalty vs uniform at
              the same lambda.
 
-  --alts     fig4a_alt1..12: the fig4a panel for the pairs picked by
-             plot_reweight_tradeoff.py (six rho_a quantiles, six largest novelty
-             advantages at the default lambda).
-  --lambdas  fig4c_lambda{100,10,1,0p1,0p01}: fig4c at 100x .. 0.01x the
-             default lambda.
+  --alts     fig4a_alt1..12: the fig4a panel for twelve more pairs (six rho_a
+             quantiles, six largest novelty advantages at the default lambda).
 
-All three panels share fonts and a 3.6-inch height. Each gets a caption
-sidecar <stem>_caption.txt in figs_paper/ and figs_all/.
+All panels share fonts and a 3.6-inch height.
 
 Needs results/reweight/gap_edge_u_lo.txt and selection_gap_u_lo.txt, written
 by diagnose_gap_edge.py and plot_selection_gap.py.
 
 Usage:
-    python scripts_linear_cifar/make_fig4.py [--pair randpair_sN] [--alts | --lambdas] [--flat]
+    python scripts_linear_cifar/make_fig4.py [--pair randpair_sN] [--alts] [--flat]
 """
 
 import argparse
@@ -51,8 +47,7 @@ from matplotlib.patches import Patch
 
 from src.reweight import U_GRID
 from src.plot_utils import COLORS, RULE_LABEL, setup_rcparams
-from reweight_common import (out_dirs, lam_ascii, lam_tex, load_sweep, run_slice, gap_grid, mean_band, scalar_band, window_scalar,
-                             RULES, U_WINDOW, save_both)
+from reweight_common import lam_ascii, lam_tex, load_sweep, run_slice, gap_grid, mean_band, scalar_band, window_scalar, RULES, U_WINDOW, save_both
 import plot_reweight_tradeoff as tr
 import plot_selection_gap as sg
 
@@ -69,21 +64,6 @@ GROUPS = [("reweight", 1.0), ("budget", 0.7), ("budget", 0.5), ("budget", 0.3)]
 def glabel(mode, val):
     return "reweighting" if mode == "reweight" else f"B = {int(round(val * 100))}%"
 
-
-def write_caption(stem, lines):
-    txt = "\n".join(lines) + "\n"
-    for d in out_dirs(stem):
-        path = os.path.join(d, f"{stem}_caption.txt")
-        open(path, "w").write(txt)
-        print(f"  wrote {path}")
-
-
-CONV = ("Conventions: 50 random-class CIFAR-100 pairs, ViT-B/16 CLS features (timm vit_base_patch16_224); single shared 5-neuron head; "
-        "W1 ridge 1e-3 tr(X1^T X1)/D; anchored task-2 ridge (X^T diag(w) X + lambda I) V = X^T diag(w) Y + lambda V1 "
-        "swept over lambda = 1e4 .. 1e-5 x tr(X2^T X2)/D (8/decade) plus exact lambda = inf / 0 brackets; "
-        "fixed-lambda results use the default lambda = 1e-2 tr(X2^T X2)/D on the full task-2 train set; reweight = raw-score power weights "
-        "w ~ score^beta (sum N); selection = top-k by percentile rank vs uniform-at-B (one random subset per pair, "
-        "seed = pair index). Colors: novelty #0072B2, residual #D55E00, uniform #7F7F7F.")
 
 
 # =====================================================================
@@ -142,31 +122,20 @@ def fig4a(pair, stem="fig4a", why=None):
     ax.legend(handles=handles, loc="upper right", bbox_to_anchor=(0.98, 0.42), frameon=False, fontsize=8)
     fig.tight_layout()
     save_both(fig, stem)
-    write_caption(stem, [
-        f"{stem}.{{pdf,png}} -- trade-off between task-1 test loss eps1 and task-2 test loss eps2 along the anchored "
-        f"lambda sweep, soft reweighting beta = 1, pair {pair} (rho_a = {per[pair]:.3f}, rho_b = {rho_b:.3f}; {why}). "
-        "All three curves start at the same point, the grey circle (lambda -> inf: the task-1 head W1, identical for "
-        "every rule), and end at their own filled circle (lambda -> 0: the weighted least-squares fit, which differs "
-        "between rules because the problem is overdetermined, N = 2500 > D = 768). Inset (white): zoom on the largest "
-        "matched-eps2 gap inside u in [0.1, 0.6]. "
-        f"Relative eps1 advantage over uniform at the default lambda (fixed in the main experiments): novelty {adv['novelty']:+.4f}, "
-        f"residual {adv['residual']:+.4f} (not marked on the panel).",
-        CONV,
-    ])
     print(f"{stem}: pair {pair}, rho_a {per[pair]:.3f}, rho_b {rho_b:.3f}, novelty adv at default lambda {adv['novelty']:+.4f}, "
           f"residual {adv['residual']:+.4f}")
 
 
 def fig4a_alts():
     """The six rho_a-quantile pairs and the six pairs with the largest novelty
-    advantage at the default lambda (the picks of plot_reweight_tradeoff.py), in
+    advantage at the default lambda, in
     that order, without duplicates, rendered in the fig4a style as fig4a_alt<i>."""
     df = tr.load_dense()
     per = df.groupby("pair_name").rho_a.first()
     adv_nov = pd.Series({p: tr.adv_at_lambda0(df, p, "novelty") for p in per.index})
     picks = []
     used = set()
-    for q in np.linspace(0, 1, 6):                       # same rule as plot_reweight_tradeoff.py
+    for q in np.linspace(0, 1, 6):
         target = np.quantile(per.values, q)
         order = (per - target).abs().sort_values().index
         p = next(x for x in order if x not in used)
@@ -240,20 +209,6 @@ def fig4b():
 
     # window means (95% CI) on the shared window [max(0.15, u_lo), 0.6]
     lo = max(0.15, u_lo)
-    lines = [f"fig4b.{{pdf,png}} -- matched-eps2 gap G_rel(u) vs the uniform reference for soft reweighting "
-             "(beta = 1, dashed; labelled 'reweighting') and hard selection at B = 70% (solid); colour = rule. "
-             "Axis definitions (plain labels on the panel): x = u = (eps2 - eps2_min)/(eps2_max - eps2_min), the task-2 "
-             "test error normalised per pair from the uniform reference's monotone-branch endpoints (0 = the reference's "
-             "best task-2 fit, 1 = W1); y = G_rel = (eps1_unif - eps1_score)/eps1_unif, the relative task-1 test-error "
-             "gap at matched eps2 (positive = the score rule forgets less). Curves = mean over the 50 pairs; "
-             "bands = 95% confidence interval of the mean (t-based, mean +- t_{0.975, n-1} SD/sqrt(n), resampling unit = "
-             "task pair). Solid black: uniform (zero). "
-             f"Shaded region u < u_lo = {u_lo:.3f} (dash-dot line): fewer than all pairs contribute and/or the "
-             "eps1-vs-eps2 matching is ill-conditioned; mean drawn faded there (unreliable). y-limits fit the B = 70% "
-             "curves. u is normalised per pair from the reference's monotone-branch endpoints; "
-             "reference = uniform weights (reweight) or uniform-at-B (selection).",
-             CONV, "",
-             f"Window means, per-pair mean of G_rel over u in [{lo:.2f}, {U_WINDOW[1]}]; mean +- 95% CI half-width over pairs:"]
     print(f"4b: window [{lo:.2f}, {U_WINDOW[1]}], u_lo = {u_lo:.3f}, 95% CI (t, n = {n})")
     for (mode, r), g in grids.items():
         m, hw, k = scalar_band(window_scalar(g, lo, U_WINDOW[1]), BAND)
@@ -261,8 +216,7 @@ def fig4b():
         pts = " | ".join(f"u={u}: {mu[int(np.argmin(np.abs(U_GRID - u)))]:+.4f} +- "
                          f"{hwu[int(np.argmin(np.abs(U_GRID - u)))]:.4f}" for u in (0.3, 0.6))
         s = f"  {LAB[mode].replace('$', '').replace(chr(92) + 'beta', 'beta'):20s} {r:9s} {m:+.4f} +- {hw:.4f} (n = {k})   {pts}"
-        lines.append(s); print(s)
-    write_caption("fig4b", lines)
+        print(s)
 
 
 # =====================================================================
@@ -278,10 +232,6 @@ def group_colors(rule, n_groups, flat=False):
         return [COLORS[rule]] * n_groups
     import seaborn as sns
     return sns.color_palette(PALETTES[rule], n_groups).as_hex()
-
-
-def _lam_tag(lr):
-    return ("%g" % lr).replace(".", "p")
 
 
 def fig4c(lam_ratio=1.0, stem="fig4c", flat=False, metric="eps1"):
@@ -327,26 +277,6 @@ def fig4c(lam_ratio=1.0, stem="fig4c", flat=False, metric="eps1"):
     xs = np.arange(len(GROUPS))
     # at the default lambda say just "lambda"; the other variants state its value
     lam_txt = r"$\lambda$" if lam_ratio == 1.0 else lam_tex(lam_ratio)
-    lam_where = (f"FIXED lambda = {lam_ascii(lam_ratio)} ("
-                 + ("the default lambda of the main experiments" if lam_ratio == 1.0
-                    else f"{lam_ratio:g} x the default lambda of the main experiments") + ")")
-    groups_txt = ("for soft reweighting (beta = 1; labelled 'reweighting'; uniform reference = unweighted full set) "
-                  "and hard selection at B = 70/50/30 % (reference = uniform-at-B, one random subset per pair, "
-                  "seed = pair index). Bars = mean over the 50 pairs; error bars (#404040) = 95% confidence interval "
-                  "of the mean (t-based, resampling unit = task pair). ")
-    if metric == "eps1":
-        head = (f"{stem}.{{pdf,png}} -- relative task-1 test-error advantage over uniform, "
-                f"(eps1_unif - eps1_score)/eps1_unif, at {lam_where}, " + groups_txt
-                + "Positive = the score rule forgets less than uniform at the same lambda. The task-2 penalty at the "
-                "same lambda, (eps2_score - eps2_unif)/eps2_unif, is listed below (not drawn; see fig4c_eps2): a large "
-                "positive penalty means the eps1 advantage is partly underfitting of task 2.")
-    else:
-        head = (f"{stem}.{{pdf,png}} -- relative task-2 test-error penalty vs uniform, "
-                f"(eps2_score - eps2_unif)/eps2_unif, at {lam_where}, " + groups_txt
-                + "Positive = the score rule fits task 2 worse than uniform at the same lambda. Companion of fig4c; "
-                "the eps1 advantage drawn there is listed below as well.")
-    lines = [head,
-             CONV, "", "Bar heights (eps1 advantage) and eps2 penalty, mean +- 95% CI half-width (n = 50):"]
     print(f"{stem}: lambda = {lam_ascii(lam_ratio)}, 95% CI (t, n = {n})")
     print(f"  {'group':18s} {'rule':9s} {'eps1 advantage':>20s} {'eps2 penalty':>20s}")
     cols = {r: group_colors(r, len(GROUPS), flat) for r in RULES}
@@ -359,7 +289,7 @@ def fig4c(lam_ratio=1.0, stem="fig4c", flat=False, metric="eps1"):
                    edgecolor="none", error_kw=dict(lw=1.0, ecolor=EC, capthick=1.0), zorder=3)
             g = glabel(mode, val).replace("$", "").replace(chr(92) + "beta", "beta")
             s_ = f"  {g:18s} {rule:9s} {m:+9.4f} +- {hw:.4f}   {mp:+9.4f} +- {hwp:.4f}"
-            lines.append(s_); print(s_)
+            print(s_)
     ax.axhline(0, color="black", ls="-", lw=0.9, zorder=2)
     ax.set_xticks(xs)
     ax.set_xticklabels([glabel(m, v) for m, v in GROUPS], fontsize=11)
@@ -371,20 +301,8 @@ def fig4c(lam_ratio=1.0, stem="fig4c", flat=False, metric="eps1"):
         ax.set_title(r"Task-2 penalty $\epsilon_2$ at fixed " + lam_txt, fontsize=12.5)
     ax.legend(handles=[Patch(facecolor=cols[r][len(GROUPS) // 2], label=RULE_LABEL[r]) for r in RULES],
               loc="upper left", frameon=False, fontsize=10)
-    if flat:
-        lines.append("Colors: novelty #0072B2, residual #D55E00 (flat).")
-    else:
-        lines.append("Colors: one shade per group from the seaborn palettes "
-                     + ", ".join(f"{r}: {PALETTES[r]} " + str(cols[r]) for r in RULES)
-                     + " (groups left to right); legend patches use the middle shade.")
     fig.tight_layout()
     save_both(fig, stem)
-    write_caption(stem, lines)
-
-
-def fig4c_lambdas(ratios=(100.0, 10.0, 1.0, 0.1, 0.01), flat=False):
-    for lr in ratios:
-        fig4c(lr, stem=f"fig4c_lambda{_lam_tag(lr)}", flat=flat)
 
 
 def main():
@@ -392,17 +310,11 @@ def main():
     ap.add_argument("--pair", default=None, help="pair id for panel a (default: median rho_a)")
     ap.add_argument("--alts", action="store_true",
                     help="only render the fig4a_alt<i> panels (rho_a-quantile and largest-advantage pairs)")
-    ap.add_argument("--lambdas", action="store_true",
-                    help="only render fig4c_lambda<x> for lambda in {1, 0.1, 0.01, 1e-3, 1e-4} x tr(X2^T X2)/D "
-                         "(100x .. 0.01x the default)")
     ap.add_argument("--flat", action="store_true", help="4c: flat rule colours instead of flare/crest shades")
     args = ap.parse_args()
     setup_rcparams()
     if args.alts:
         fig4a_alts()
-        return
-    if args.lambdas:
-        fig4c_lambdas(flat=args.flat)
         return
     fig4a(args.pair)
     fig4b()

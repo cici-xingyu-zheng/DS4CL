@@ -60,14 +60,6 @@ def save(fig, name, outdir=None):
     plt.close(fig)
 
 
-def write_caption(name, lines, outdir=None):
-    for d in ([outdir] if outdir else [FIGS_PAPER, FIGS_ALL]):
-        p = os.path.join(d, f"{name}_caption.txt")
-        with open(p, "w") as fh:
-            fh.write("\n".join(lines) + "\n")
-        print(f"  wrote {p}")
-
-
 def _label(res, n):
     ra, rb = res["pairs"][n]
     return rf"{n} ($\rho_a$={ra}, $\rho_b$={rb})"
@@ -144,85 +136,6 @@ def panel_c(res, outdir):
     save(fig, f"{STEM}_c", outdir)
 
 
-def captions(res, outdir):
-    Ns, alpha = res["Ns"], res["alpha"]
-    sw = res["sweep"]
-    model = (f"Model: leading-order latent-space computation (feature Gram A^T A ~ gamma^-1 I, "
-             f"Eqs. 12-13), Ns = {Ns}, alpha = {alpha}. The realized rank-Ny residual score "
-             f"matrix R = E^T E is kept (NOT its block mean, App. A.4) and enters through the "
-             f"exact Lemma-1 covariance C = I + 2R/tr(R) in the exact reweighted solution "
-             f"(Eq. 21). Uniform is C = I. G = L1_unif - L1_residual at matched task-2 loss, "
-             f"uniform read at shared gain p_s = 2/3. One generator, seed 0 "
-             f"(scripts_theory/run_small_Ny.py -> results/small_Ny.json).")
-    def g3(v):                                  # Ny = 1 is 0 up to round-off
-        return "0" if abs(v) < 1e-12 else f"{1e3 * v:+.2f}"
-    tab = "; ".join(
-        f"Ny = {r['Ny']}: conflict {g3(r['mean_rw'])}, agreement {g3(a['mean_rw'])}"
-        for r, a in zip(sw["conflict"], sw["agreement"]))
-    c_big, a_big = sw["conflict"][-1], sw["agreement"][-1]
-    write_caption(f"{STEM}_a", [
-        f"{STEM}_a.{{pdf,png}} -- mean residual retention gap G (x 1e3) against Ny/Ns for a "
-        f"conflict pair (rho_a, rho_b) = {tuple(res['pairs']['conflict'])} and an agreement pair "
-        f"{tuple(res['pairs']['agreement'])}, {res['n_draw_sweep']} readout draws per point; "
-        f"bars are 95% CI (1.96 SEM over draws). Dashed horizontals: block theory, Eq. (25), "
-        f"i.e. R replaced by its block mean. Dotted vertical: Ny = Ns. Legend in _b (same "
-        f"colours).",
-        model,
-        f"Means (x 1e3): {tab}. Block theory: conflict {1e3 * sw['conflict'][0]['block']:+.2f}, "
-        f"agreement {1e3 * sw['agreement'][0]['block']:+.2f}.",
-        "Reading: G = 0 identically at Ny = 1 (R is rank one and reweighting only rescales the "
-        "single update direction); for every Ny >= 2 the mean gap at these two pairs has the "
-        "predicted sign. For Ny >~ Ns both curves approach a plateau with the block-theory sign "
-        f"but smaller in magnitude (at Ny = {c_big['Ny']}, the largest in the sweep: conflict "
-        f"{1e3 * c_big['mean_rw']:+.2f} vs block {1e3 * c_big['block']:+.2f}, agreement "
-        f"{1e3 * a_big['mean_rw']:+.2f} vs block {1e3 * a_big['block']:+.2f}), so Eq. (25) is the "
-        "block-mean approximation, not the exact large-Ny limit. Under conflict the gap "
-        "overshoots that plateau around Ny ~ 5; under agreement it rises monotonically.",
-    ], outdir)
-    acc = "; ".join(
-        f"Ny = {r['Ny']}: {r['signacc_rw']:.2f} / {a['signacc_rw']:.2f}"
-        for r, a in zip(sw["conflict"], sw["agreement"]) if np.isfinite(r["signacc_rw"]))
-    write_caption(f"{STEM}_b", [
-        f"{STEM}_b.{{pdf,png}} -- fraction of individual readout draws whose G has the sign "
-        f"predicted by sign(rho_b - rho_a/2), same draws as {STEM}_a. Ny = 1 is omitted "
-        f"(G = 0 identically, sign undefined). Dashed: chance (0.5).",
-        model,
-        f"Sign accuracy, conflict / agreement: {acc}.",
-        "Reading: small Ny costs per-pair reliability, not the expected sign; reliability "
-        "reaches ~1 once Ny >~ Ns, and is lower under agreement, where the leading-order gap is "
-        "smaller. This is why the empirical sections average over many task pairs.",
-    ], outdir)
-    ra_g, rb_g = np.array(res["ra_grid"]), np.array(res["rb_grid"])
-    pred = np.sign(rb_g[None, :] - ra_g[:, None] / 2)
-
-    def n_agree(k):
-        G = np.array(res["plane"][k]["G"], dtype=float)
-        if G.shape != pred.shape:
-            G = G.T
-        m = pred != 0
-        return f"{int(np.sum(m & (np.sign(G) == pred)))}/{int(m.sum())}"
-    agree = "; ".join(f"Ny = {k}: {n_agree(k)}" for k in map(str, res["Ny_plane"][1:]))
-    planes = "; ".join(
-        f"Ny = {k}: {np.nanmean(np.array(res['plane'][k]['signacc'], dtype=float)):.2f}"
-        for k in map(str, res["Ny_plane"][1:]))
-    write_caption(f"{STEM}_c", [
-        f"{STEM}_c.{{pdf,png}} -- mean residual gap G = L1_unif - L1_residual (x 1e3; "
-        f"positive = residual forgets less) over a {len(res['ra_grid'])} x "
-        f"{len(res['rb_grid'])} grid of (rho_a, rho_b) in [0.1, 0.9] x [0, 1], "
-        f"{res['n_draw_plane']} draws per cell, for Ny in "
-        f"{res['Ny_plane']}. Dashed: the predicted boundary rho_b = rho_a/2. Shared diverging "
-        f"colour scale (RdBu, centred at 0). Panel titles give the per-draw sign accuracy "
-        f"averaged over off-boundary cells.",
-        model,
-        f"Mean sign accuracy over the plane: {planes}.",
-        f"Off-boundary cells whose mean G has the sign of rho_b - rho_a/2: {agree}.",
-        "Reading: the mean gap is never positive below the boundary (conflict side), at any Ny. "
-        "Above it the predicted sign holds only once Ny is large: every disagreement is an "
-        "agreement-side cell with G < 0, i.e. at small Ny the zero crossing of the mean gap sits "
-        "above rho_b = rho_a/2 and moves down onto it as Ny grows (Ny = 1: G = 0 identically).",
-    ], outdir)
-
-
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--json", default=JSON)
@@ -233,7 +146,6 @@ def main():
     panel_a(res, a.outdir)
     panel_b(res, a.outdir)
     panel_c(res, a.outdir)
-    captions(res, a.outdir)
 
 
 if __name__ == "__main__":

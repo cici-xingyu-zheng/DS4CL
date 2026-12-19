@@ -1,11 +1,9 @@
 """
-Exploration for Fig. 3c: retention gap G against retained fraction B.
+Figure 3: hard selection against reweighting in the Gaussian model. Panels a
+and b are those of fig3_selection_gaussian.py; panel c, computed here, is the
+retention gap G against the retained fraction B at matched task-2 loss.
 
-The current panel 3c shows the inflation ratio c_p / c_s against B. This script
-asks what the same sweep looks like in the quantity the other two panels use,
-the retention gap at matched task-2 loss.
-
-For each feature similarity rho_a (the four of panel 3c), each task pair
+For each feature similarity rho_a, each task pair
 (agreement rho_b = 0.8, conflict rho_b = 0.1) and each budget B:
   * hard-select the top-B fraction of the latent pool by score,
   * solve for the ridge strength lambda at which the task-2 loss equals a
@@ -33,10 +31,8 @@ Layout:
 
 Run from the repo root:
     python scripts_theory/fig3c_gap_vs_budget.py [output_directory]
-Default: figures fig3c_G_* -> figs_all/ (working copies only), numerics ->
-results/fig3c_G/. The assembled three-panel fig3_gaussian_GvsB (panels a, b of
-fig3_gaussian, panel c replaced by G vs B) goes to figs_paper/ and figs_all/.
-An output_directory receives everything instead.
+Writes the three-panel fig3_gaussian_GvsB to figs_paper/ and figs_all/, and the
+numerics to results/fig3c_G/. An output_directory receives everything instead.
 """
 
 import csv
@@ -195,15 +191,6 @@ SCORE_NAME = {"nov": "novelty", "res": "residual"}
 PAIR_NAME = {"agree": "agreement", "conflict": "conflict"}
 
 
-def save(fig, name, outdir):
-    outdir = Path(outdir)
-    outdir.mkdir(parents=True, exist_ok=True)
-    fig.savefig(outdir / f"{name}.pdf", bbox_inches="tight")
-    fig.savefig(outdir / f"{name}.png", dpi=160, bbox_inches="tight")
-    print(f"  wrote {outdir / name}.{{pdf,png}}")
-    plt.close(fig)
-
-
 def _scale_note(ax, fs=12, ha="left"):
     """Scale factor at the top of the y axis; ha="center" sits it right above the spine."""
     ax.text(0.0, 1.02, r"$\times 10^{-2}$", transform=ax.transAxes,
@@ -229,89 +216,6 @@ def _gap_panel(ax, res, score, pair, f, pal, rw_sim=True):
                     clip_on=False, zorder=4)
     ax.axhline(0.0, color="0.45", lw=1.0)
     _budget_axis(ax)
-
-
-def _legend_handles(pal):
-    h = [mlines.Line2D([], [], color=c, lw=2.2, label=rf"$\rho_a = {ra}$")
-         for ra, c in zip(rho_as_dial, pal)]
-    h += [mlines.Line2D([], [], color="0.3", lw=2.2, label="selection, Gaussian fit"),
-          mlines.Line2D([], [], color="0.3", ls="none", marker="o", ms=5, label="selection, simulation"),
-          mlines.Line2D([], [], color="0.3", ls="--", lw=1.1, label="reweighting, theory"),
-          mlines.Line2D([], [], color="0.3", ls="none", marker="D", ms=5, mfc="white",
-                        mew=1.3, label="reweighting, simulation")]
-    return h
-
-
-def fig_lines(res, score):
-    """Rows: task pair. Columns: target task-2 loss. One line per rho_a."""
-    plt.rcParams.update({"font.size": 12, "axes.spines.top": False, "axes.spines.right": False})
-    pal = sns.color_palette("crest", len(rho_as_dial))
-    fig, axes = plt.subplots(2, 3, figsize=(15.5, 8.2), sharex=True, sharey="row")
-    for i, pair in enumerate(pairs):
-        for j, f in enumerate(TARGETS):
-            ax = axes[i, j]
-            _gap_panel(ax, res, score, pair, f, pal)
-            if i == 0:
-                ax.set_title(rf"target $\mathcal{{L}}_2$ = {100 * f:.0f}% of initial", pad=22)
-            if i == 1:
-                ax.set_xlabel(r"budget $B$   (stronger selection $\rightarrow$)")
-        axes[i, 0].set_ylabel(rf"retention gap  $G$   ({PAIR_NAME[pair]}, $\rho_b={pairs[pair]}$)")
-        _scale_note(axes[i, 0])
-    fig.legend(handles=_legend_handles(pal), frameon=False, fontsize=10, ncol=8,
-               loc="upper center", bbox_to_anchor=(0.5, 1.0), columnspacing=1.4)
-    fig.suptitle(f"{SCORE_NAME[score].capitalize()} score: retention gap at a fixed task-2 loss",
-                 y=1.045, fontsize=13)
-    fig.tight_layout(rect=(0, 0, 1, 0.97))
-    return fig
-
-
-def fig_heatmap(res, score, pair):
-    """Rows: Gaussian-fit theory, simulation, theory - simulation. Columns: rho_a."""
-    plt.rcParams.update({"font.size": 11, "axes.spines.top": True, "axes.spines.right": True})
-    n = len(rho_as_dial)
-    fig, axes = plt.subplots(3, n, figsize=(3.5 * n + 1.2, 9.0), sharex=True, sharey=True)
-    R = [res[(score, pair, ra)] for ra in rho_as_dial]
-    vmax = SCALE * max(max(np.abs(r["hm_th"]).max(), np.abs(r["hm_sim"]).max()) for r in R)
-    emax = SCALE * max(np.abs(r["hm_th"] - r["hm_sim"]).max() for r in R)
-    for j, (ra, r) in enumerate(zip(rho_as_dial, R)):
-        for i, (Z, vm) in enumerate(((r["hm_th"], vmax), (r["hm_sim"], vmax),
-                                     (r["hm_th"] - r["hm_sim"], emax))):
-            ax = axes[i, j]
-            im = ax.pcolormesh(B_HM, 100 * F_HM, SCALE * Z, cmap="RdBu" if i < 2 else "PuOr",
-                               vmin=-vm, vmax=vm, shading="nearest", rasterized=True)
-            if i < 2:
-                k = np.unravel_index(np.argmax(np.abs(Z)), Z.shape)
-                ax.plot(B_HM[k[1]], 100 * F_HM[k[0]], "k+", ms=9, mew=1.6)
-            for f in TARGETS:
-                ax.axhline(100 * f, color="0.25", lw=0.6, ls=":")
-            ax.set_xscale("log")
-            ax.set_xlim(0.98, 0.02)
-            ax.set_xticks([0.9, 0.3, 0.1, 0.03])
-            ax.set_xticklabels(["0.9", "0.3", "0.1", "0.03"])
-            ax.minorticks_off()
-            if j == n - 1:
-                cb = fig.colorbar(im, ax=axes[i, :], pad=0.015, shrink=0.82, aspect=18)
-                cb.ax.set_title(r"$\times 10^{-2}$", fontsize=9, pad=4, loc="left")
-                cb.set_label(("retention gap $G$", "retention gap $G$",
-                              "theory $-$ simulation")[i], fontsize=10)
-        axes[0, j].set_title(rf"$\rho_a = {ra}$   ($\eta_s = {r['et']:.2f}$)")
-        axes[2, j].set_xlabel(r"budget $B$")
-    for i, lab in enumerate(("Gaussian fit", "simulation", "difference")):
-        axes[i, 0].set_ylabel(lab + "\n" + r"target $\mathcal{L}_2$ (% of initial)")
-    fig.suptitle(f"{SCORE_NAME[score].capitalize()} selection, {PAIR_NAME[pair]} "
-                 rf"($\rho_b = {pairs[pair]}$): retention gap over budget and target loss"
-                 "   (+ = largest |G|)", x=0.45, y=0.94, fontsize=12)
-    return fig
-
-
-def fig_main(res):
-    """Candidate replacement for panel 3c: one target, one task pair, novelty."""
-    plt.rcParams.update({"font.size": 12, "axes.spines.top": False, "axes.spines.right": False})
-    pal = sns.color_palette("crest", len(rho_as_dial))
-    fig, ax = plt.subplots(figsize=(5.4, 4.4))
-    _main_panel(ax, res, pal)
-    fig.tight_layout()
-    return fig
 
 
 def _main_panel(ax, res, pal):
@@ -350,40 +254,6 @@ def save_assembled(fig, name, dirs):
         fig.savefig(Path(dd) / f"{name}.png", dpi=160)
         print(f"  wrote {Path(dd) / name}.{{pdf,png}}")
     plt.close(fig)
-
-
-def write_main_caption(res, outdir):
-    rb = pairs[MAIN_PAIR]
-    R = {ra: res[("nov", MAIN_PAIR, ra)] for ra in rho_as_dial}
-    k03 = int(np.argmin(np.abs(B_SIM - 0.3)))
-    vals = "; ".join(
-        f"rho_a = {ra}: selection {SCALE * R[ra]['line_sim'][MAIN_TARGET][k03]:.2f} at B = 0.3 and "
-        f"{SCALE * R[ra]['line_sim'][MAIN_TARGET][-1]:.2f} at B = {B_SIM[-1]:g}, "
-        f"reweighting (theory) {SCALE * R[ra]['rw_th'][MAIN_TARGET]:.2f}" for ra in rho_as_dial)
-    lines = [
-        "fig3c_G_main_candidate.{pdf,png} -- panel c of fig3_gaussian_GvsB on its own (the "
-        "assembled fig3_gaussian is not touched).",
-        f"Retention gap G against retained fraction B for novelty-based hard selection, at fixed "
-        f"readout similarity rho_b = {rb} and feature similarities rho_a = "
-        f"{', '.join(str(r) for r in rho_as_dial)}. Stronger selection (smaller B) is toward the "
-        f"right. G is evaluated at a fixed target task-2 loss L2* = L2(W1)/9, one ninth of the "
-        f"initial task-2 loss, which is the loss uniform sampling reaches at gain p_unif = 2/3 "
-        f"(the operating point of Fig. 2e-f). At every budget the scored method's regularization "
-        f"strength is adjusted separately so that its task-2 loss equals L2*, and G = "
-        f"L1(uniform) - L1(method) at that common loss; positive G means the method forgets less.",
-        "Solid lines: full block equations with the Gaussian hard-selection covariance "
-        "C = I + 2 beta_G M, beta_G = phi(z_B) / (B sqrt(2 tr M^2)), no calibration. Filled "
-        "circles: simulation with the empirical second moment of the top-B fraction of the latent "
-        "pool, regularization found by root-finding. Dashed horizontals: score-proportional "
-        "reweighting, C = I + 2M/tr(M), which uses the whole pool and so does not depend on B.",
-        f"Model as in Fig. 3: Ns = {Ns}, d = {d}, Ny = {Ny}, one map draw (seed {SEED_MAPS}), one "
-        f"latent pool of {N_POOL} (seed {SEED_POOL}); not a seed average. Simulation targets use "
-        f"the realized initial loss ||E||_F^2 / Ny, theory uses alpha eta_s + 1 - alpha.",
-        f"G (x 1e-2), selection values from simulation: {vals}.",
-    ]
-    p = Path(outdir) / "fig3c_G_main_candidate_caption.txt"
-    p.write_text("\n".join(lines) + "\n")
-    print(f"  wrote {p}")
 
 
 def save_numeric(data, outdir):
@@ -425,13 +295,6 @@ if __name__ == "__main__":
     data = simulate()
     save_numeric(data, data_dir)
     print("rendering...")
-    for score in SCORES:
-        save(fig_lines(data["res"], score), f"fig3c_G_vs_B_{SCORE_NAME[score]}", fig_dir)
-        for pair in pairs:
-            save(fig_heatmap(data["res"], score, pair),
-                 f"fig3c_G_heatmap_{SCORE_NAME[score]}_{PAIR_NAME[pair]}", fig_dir)
-    save(fig_main(data["res"]), "fig3c_G_main_candidate", fig_dir)
-    write_main_caption(data["res"], fig_dir)
     print("assembling fig3_gaussian_GvsB (panels a, b from fig3_selection_gaussian)...")
     dirs = [fig_dir] if len(sys.argv) > 1 else [REPO_ROOT / "figs_paper", FIG_DIR]
     save_assembled(fig_assembled(data["res"], fig3g.simulate()), "fig3_gaussian_GvsB", dirs)

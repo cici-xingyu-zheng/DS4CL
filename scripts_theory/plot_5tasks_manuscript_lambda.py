@@ -3,8 +3,8 @@
 Stagewise matched-current-task-loss retention gaps (2 x 3) at the two
 sensitivity constraints, labelled in the ORIGINAL MANUSCRIPT lambda convention.
 
-Reads results/5tasks/{sequences.npz, meta.json} (run_5tasks.py) and reuses the
-validated matching and interval code in plot_5tasks.py unchanged:
+Reads results/5tasks/{sequences.npz, meta.json} (run_5tasks.py) and uses the
+matching code in plot_5tasks.py:
   - plot_5tasks.stagewise_gaps -> matched_gap: per sequence, the method's
     current-task loss L_t(W_t) along its constant-lambda sweep is linearly
     interpolated to uniform's value at the reference lambda; the SAME
@@ -22,8 +22,8 @@ proximal penalty is lambda ||W - W_prev||_F^2 / N_y, so lambda = lam_s / GAMMA
 (GAMMA = N_s / N_x = 0.002): lam_s = 0.1 -> 50, lam_s = 1.5 -> 750. Only the
 labels are converted.
 
-Writes figs_all/5tasks_matched_2row_lam{50,750}.{pdf,png} and
-figs_all/5tasks_matched_2row_lam{...}_caption.tex. Existing figures untouched.
+Writes figs_all/5tasks_matched_2row_lam{50,750}.{pdf,png}; the plotted means
+and intervals are printed.
 
 Usage (repo root):  python scripts_theory/plot_5tasks_manuscript_lambda.py [outdir]
 """
@@ -52,8 +52,6 @@ STYLE = {"font.size": 10, "axes.labelsize": 10.5, "axes.titlesize": 11,
          "xtick.labelsize": 9.5, "ytick.labelsize": 9.5, "legend.fontsize": 10.5,
          "axes.linewidth": 0.8, "xtick.major.width": 0.8, "ytick.major.width": 0.8,
          "xtick.major.size": 3.0, "ytick.major.size": 3.0}
-CI_TXT = os.path.join(P.RES, "manuscript_lambda_intervals.txt")
-_CI_LINES = []
 MS_LAMBDAS = (50, 750)  # manuscript lambdas to plot; each must be on the stored grid
 
 
@@ -131,10 +129,8 @@ def figure(z, j, gamma, lam_s, outdir):
 
     with plt.rc_context(STYLE):
         fig, axs, stats = draw(z, gaps, conds, st, sw)
-    summary = report_pint(stats, stem, tex)
+    report_pint(stats, stem, tex)
     P.save(fig, stem)
-    write_caption(os.path.join(outdir, stem + "_caption.tex"), gaps, lam_s, tex, gamma, sw,
-                  summary)
     return stem
 
 
@@ -149,64 +145,7 @@ def report_pint(rows, stem, tex):
     n_all = sorted(set(r_[4] for r_ in rows))
     excl = sum(1 for r_ in rows if r_[6] > 0 or r_[7] < 0)
     out.append("n per point: %s; intervals excluding zero: %d / %d" % (n_all, excl, len(rows)))
-    _CI_LINES.extend(out + [""])
     print("\n".join(out))
-    return dict(n=n_all, excl=excl, n_pts=len(rows))
-
-
-def fmt(x):
-    m, lo, hi = pint(x)
-    return r"$%+.2f$ [$%+.2f$, $%+.2f$]" % (YSCALE * m, YSCALE * lo, YSCALE * hi)
-
-
-def write_caption(path, gaps, lam_s, tex, gamma, sw, summ):
-    k4, k5 = sw - 2, sw - 1                               # column index of t = sw, sw + 1
-    g = lambda meth, w, k: fmt(gaps[("switch", meth, w)][:, k])
-    lam_s_tex = r"1/6" if abs(lam_s - 1 / 6) < 1e-12 else "%g" % lam_s
-    txt = (
-        r"Retention of earlier tasks at matched current-task loss (stagewise matching), with "
-        r"uniform reweighting at the reference constraint $\lambda = " + tex + r"$. "
-        r"Here $\lambda$ multiplies the proximal penalty $\lambda\,\|W - W_{\mu-1}\|_F^2 / N_y$ of the "
-        r"per-task objective; in the internal parametrization of the simulation this is "
-        r"$\gamma\lambda = " + lam_s_tex + r"$ with $\gamma = N_s/N_x = " + ("%g" % gamma) + r"$, "
-        r"so that the uniform shared-block gain is $p_s = 1/(1+\gamma\lambda)$. "
-        r"Columns: agreement ($\rho_b = 0.7$ for every task pair), conflict ($\rho_b = 0.1$), and "
-        r"switching ($\rho_b = 0.7$ within tasks 1--3 and within tasks 4--5, $0.1$ between the two "
-        r"groups); $\rho_a = 0.9$ for every pair. In the switching panels the dashed vertical line "
-        r"at $\mu = 3.5$ marks the switch between task groups, before task 4. "
-        r"Top row: task-1 retention gap $L_1^{\mathrm{unif}}(W_\mu) - L_1^{\mathrm{meth}}(W_\mu)$, "
-        r"with $L_i(W) = \|W A_i - B_i\|_F^2 / N_y$. "
-        r"Bottom row: average past-task loss gap "
-        r"$\bar L_{<\mu}^{\mathrm{unif}} - \bar L_{<\mu}^{\mathrm{meth}}$, where "
-        r"$\bar L_{<\mu} = \frac{1}{\mu-1}\sum_{i<\mu} L_i(W_\mu)$ is the raw average loss on earlier "
-        r"tasks, without subtracting each task's loss immediately after it was learned. "
-        r"Both gaps are uniform minus method, so positive values mean the method (novelty or "
-        r"residual reweighting) retains earlier tasks better. At $\mu = 2$ the two rows coincide "
-        r"because the only past task is task 1 and $L_1(W_1) = 0$. "
-        r"Matching protocol: uniform uses the reference $\lambda$ at every stage, and each method runs "
-        r"one constant $\lambda$ throughout a trajectory. At each stage $\mu$, separately for each "
-        r"realization, the method's constant-$\lambda$ trajectory is selected by linear interpolation "
-        r"along a dense $\lambda$ sweep so that its current-task loss $L_\mu(W_\mu)$ equals uniform's; "
-        r"every loss term of that point uses the same interpolation nodes and weights. Different "
-        r"stages may therefore select different constant-$\lambda$ trajectories, so the points of "
-        r"one curve need not come from a single run. "
-        r"Filled markers show the mean over the 100 realizations (dotted lines are guides to the eye); error "
-        r"bars, in the colour of each curve, span the empirical 2.5th--97.5th percentiles of the "
-        r"100 per-realization paired gaps (uniform minus method within the same realization, not "
-        r"separate intervals for each method), drawn at their actual endpoints and therefore not "
-        r"necessarily symmetric about the mean. They describe the spread of the gap across "
-        r"realizations, not the uncertainty of the mean. "
-        + (r"The interval excludes zero at %d of the %d plotted points. " % (summ["excl"], summ["n_pts"])) +
-        r"Vertical axes are shared within each row and show gaps multiplied by $10^2$. "
-        r"In the switching condition at $\mu = 4$ the gaps ($\times 10^{2}$; mean [2.5th, 97.5th percentile]) are "
-        r"novelty " + g("nov", "task1", k4) + r" (task 1) and " + g("nov", "avgraw", k4) +
-        r" (raw), residual " + g("res", "task1", k4) + r" and " + g("res", "avgraw", k4) +
-        r"; at $\mu = 5$, novelty " + g("nov", "task1", k5) + r" and " + g("nov", "avgraw", k5) +
-        r", residual " + g("res", "task1", k5) + r" and " + g("res", "avgraw", k5) + r"."
-    )
-    with open(path, "w") as fh:
-        fh.write(txt + "\n")
-    print(f"  wrote {path}")
 
 
 def main():
@@ -223,9 +162,6 @@ def main():
         if abs(z["lams"][j] - lam_s) > 1e-12 * lam_s:
             raise ValueError("lambda %g not on the stored grid" % lam_s)
         figure(z, j, gamma, float(z["lams"][j]), P.OUTDIR)
-    with open(CI_TXT, "w") as fh:
-        fh.write("\n".join(_CI_LINES))
-    print(f"  wrote {CI_TXT}")
 
 
 if __name__ == "__main__":
