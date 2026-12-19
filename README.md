@@ -233,8 +233,8 @@ python scripts_linear_cifar/plot_selection_gap.py
 
 # Figure 4
 python scripts_linear_cifar/make_fig4.py --pair randpair_s2   # fig4a, fig4b, fig4c, fig4c_eps2 (Fig. 11b)
-# Figure 11: panel b is fig4c_eps2 above; panel a, two of its three pairs
-python scripts_linear_cifar/make_fig4.py --fig11              # fig11a_randpair_s17, fig11a_randpair_s42
+# Figure 11: panel b is fig4c_eps2 above; panel a, its three pairs
+python scripts_linear_cifar/make_fig4.py --fig11              # fig11a_randpair_s17, fig11a_randpair_s42, fig11a_randpair_s19
 ```
 
 Step 3 takes about a minute. The committed `results/` already holds the Step 2

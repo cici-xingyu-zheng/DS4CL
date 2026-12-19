@@ -18,8 +18,8 @@ Paper Fig. 4 panels (written to figs_paper/ and figs_all/):
   fig4c_eps2  companion of fig4c: the task-2 test-error penalty vs uniform at
              the same lambda.
 
-  --fig11    fig11a_randpair_s17, fig11a_randpair_s42: the fig4a panel for two
-             of the three pairs of Fig. 11a. fig4c_eps2 is Fig. 11b.
+  --fig11    fig11a_randpair_s17, fig11a_randpair_s42, fig11a_randpair_s19: the
+             fig4a panel for the three pairs of Fig. 11a. fig4c_eps2 is Fig. 11b.
 
 All panels share fonts and a 3.6-inch height.
 
@@ -57,7 +57,7 @@ SEL_CSV = "results/reweight/selection_sweep.csv"
 RW_U_LO = "results/reweight/gap_edge_u_lo.txt"
 SEL_U_LO = "results/reweight/selection_gap_u_lo.txt"
 EC = "#404040"
-FIG11_PAIRS = ("randpair_s17", "randpair_s42")   # two of the three pairs of Fig. 11a
+FIG11_PAIRS = ("randpair_s17", "randpair_s42", "randpair_s19")   # the three pairs of Fig. 11a
 GROUPS = [("reweight", 1.0), ("budget", 0.7), ("budget", 0.5), ("budget", 0.3)]
 
 
