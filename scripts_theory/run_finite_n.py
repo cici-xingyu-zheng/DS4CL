@@ -42,11 +42,11 @@ The infinite-sample asymptotes use the exact reweighted covariance of Lemma 1,
 C = I + 2M/tr(M).
 
 Output: results/finite_n_gap.csv, one row per (n, pool, scheme), so the figure
-can be restyled without rerunning. Plot with theory_scripts/plot_finite_n.py.
+can be restyled without rerunning. Plot with scripts_theory/plot_finite_n.py.
 
 Usage:
-    python theory_scripts/run_finite_n.py                 # ~30 s
-    python theory_scripts/run_finite_n.py --n-pools 4     # quick check
+    python scripts_theory/run_finite_n.py                 # ~30 s
+    python scripts_theory/run_finite_n.py --n-pools 4     # quick check
 """
 
 import argparse

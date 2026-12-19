@@ -45,10 +45,10 @@ C), so sign accuracy is undefined (NaN) there.
 A single generator (seed 0) is consumed in the order sweep -> plane, so the
 statement order in run() is load-bearing.
 
-Output: results/small_Ny.json. Plot with theory_scripts/plot_small_Ny.py.
+Output: results/small_Ny.json. Plot with scripts_theory/plot_small_Ny.py.
 
 Usage:
-    python theory_scripts/run_small_Ny.py       # ~20 s
+    python scripts_theory/run_small_Ny.py       # ~20 s
 """
 
 import argparse

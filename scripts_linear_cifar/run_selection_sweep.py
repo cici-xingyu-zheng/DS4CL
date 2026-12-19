@@ -25,8 +25,8 @@ analysis is touched).
 Not resumable: the output is rewritten from scratch on every run.
 
 Usage:
-    python scripts/run_selection_sweep.py                  # 50 pairs
-    python scripts/run_selection_sweep.py --limit-pairs 2  # smoke
+    python scripts_linear_cifar/run_selection_sweep.py                  # 50 pairs
+    python scripts_linear_cifar/run_selection_sweep.py --limit-pairs 2  # smoke
 """
 
 import argparse

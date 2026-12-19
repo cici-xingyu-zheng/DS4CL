@@ -7,7 +7,7 @@ regularization scaled by TASK-1 features instead of task-2 features.
 
 tr(X1^T X1)/D is computed once per sequence on the FULL task-1 training set and
 the resulting absolute lambda is held fixed for tasks 2-5. Everything else is
-the main experiment (scripts/run_5task_cifar.py) unchanged: task-1 fit,
+the main experiment (scripts_linear_cifar/run_5task_cifar.py) unchanged: task-1 fit,
 sequences, scores, the 57 scored-method candidate trajectories (absolute lambda
 = 10^(k/8) * 1e-2 tr(X2^T X2)/D, REUSED from results/five_task_cifar/losses.npz),
 stagewise matching on each method's monotone branch, no extrapolation, and the
@@ -22,7 +22,7 @@ Outputs (the X2-based results are only read, never written):
         summary.csv, comparison.txt
     figs_all/5tasks_cifar_matched_x1scale.{pdf,png} + _caption.tex
 
-Usage (repo root):  python scripts/run_5task_cifar_x1scale.py      (~1-2 min)
+Usage (repo root):  python scripts_linear_cifar/run_5task_cifar_x1scale.py      (~1-2 min)
 """
 
 import csv
@@ -175,7 +175,7 @@ def load_x2():
 
 def write_summary(d1, U1, S1, d2, U2, S2):
     L = ["Sensitivity check: uniform-reference lambda scaled by tr(X1^T X1)/D instead of tr(X2^T X2)/D",
-         "(python scripts/run_5task_cifar_x1scale.py). Candidates, matching, task-1 fit unchanged.", ""]
+         "(python scripts_linear_cifar/run_5task_cifar_x1scale.py). Candidates, matching, task-1 fit unchanged.", ""]
     sc = d1.drop_duplicates("seq")
     r = sc.lam_ratio_x1_over_x2
     L.append("1. lambda ratio X1-scaled / X2-scaled = tr(X1^T X1) / tr(X2^T X2), same for c = 10 and 50:")

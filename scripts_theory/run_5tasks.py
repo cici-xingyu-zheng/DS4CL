@@ -43,8 +43,8 @@ Outputs (results/5tasks/):
     validation.txt         implementation checks (never used to filter seeds)
 
 Usage (repo root):
-    python theory_scripts/run_5tasks.py
-    python theory_scripts/plot_5tasks.py
+    python scripts_theory/run_5tasks.py
+    python scripts_theory/plot_5tasks.py
 """
 
 import csv
@@ -524,8 +524,8 @@ def main():
                                         f"{res['shared_frac'][c, k, m, il, t]:.10g}"])
     print(f"  wrote {path}")
     meta = dict(
-        command="python theory_scripts/run_5tasks.py && python theory_scripts/plot_5tasks.py",
-        model_from="theory_scripts/fig2_model.py",
+        command="python scripts_theory/run_5tasks.py && python scripts_theory/plot_5tasks.py",
+        model_from="scripts_theory/fig2_model.py",
         NS=NS, NX=NX, NY=NY, D=D, GAMMA=GAMMA, rho_a=RA,
         rho_b_agree=RB_AG, rho_b_conflict=RB_CF, q_switch=RB_CF / RB_AG,
         config=CFG, lam_units="paper (uniform p_s = 1/(1+lam)); fig2 lam = lam/GAMMA",

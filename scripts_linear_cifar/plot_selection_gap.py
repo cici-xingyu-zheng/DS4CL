@@ -25,7 +25,7 @@ Outputs: results/reweight/selection_gap_edge.csv, selection_gap_u_lo.txt (read b
          figs_all/selection_gap_edge_diag.{pdf,png}
 
 Usage:
-    python scripts/plot_selection_gap.py
+    python scripts_linear_cifar/plot_selection_gap.py
 """
 
 import os

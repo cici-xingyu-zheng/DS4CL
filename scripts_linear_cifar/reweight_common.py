@@ -128,7 +128,7 @@ def out_dirs(stem):
     """Destination directories for a figure / caption with this stem.
 
     figs_paper/ is reserved for the FINAL paper panels, which are the numbered
-    fig<N>* stems (fig1*/fig2*/fig3* come from theory_scripts/, fig4* from
+    fig<N>* stems (fig1*/fig2*/fig3* come from scripts_theory/, fig4* from
     make_fig4.py here). Every other output is a working copy and goes to
     figs_all/ only, so running a plot script does not repopulate figs_paper/
     with supplementary material. Set DS4CL_FIG_BOTH=1 to write both.

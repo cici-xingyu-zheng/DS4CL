@@ -21,8 +21,8 @@ Layout of this file:
     4. MAIN
 
 Run from the repo root:
-    python theory_scripts/fig2_model.py            # -> figs_paper/ + figs_all/
-    python theory_scripts/fig2_model.py <outdir>   # override both (testing)
+    python scripts_theory/fig2_model.py            # -> figs_paper/ + figs_all/
+    python scripts_theory/fig2_model.py <outdir>   # override both (testing)
 """
 
 import os

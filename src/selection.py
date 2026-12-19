@@ -1,7 +1,7 @@
 """
 Selection module: the uniform-random subset used as the uniform-at-B reference
 for hard selection. (Score-based top-k selection is in
-scripts/run_selection_sweep.py: top-k by percentile rank of the score.)
+scripts_linear_cifar/run_selection_sweep.py: top-k by percentile rank of the score.)
 """
 
 import torch

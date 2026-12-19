@@ -25,7 +25,7 @@ labels are converted.
 Writes figs_all/5tasks_matched_2row_lam{50,750}.{pdf,png} and
 figs_all/5tasks_matched_2row_lam{...}_caption.tex. Existing figures untouched.
 
-Usage (repo root):  python theory_scripts/plot_5tasks_manuscript_lambda.py [outdir]
+Usage (repo root):  python scripts_theory/plot_5tasks_manuscript_lambda.py [outdir]
 """
 
 import json

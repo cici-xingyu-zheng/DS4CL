@@ -31,7 +31,7 @@ Needs results/reweight/gap_edge_u_lo.txt and selection_gap_u_lo.txt, written
 by diagnose_gap_edge.py and plot_selection_gap.py.
 
 Usage:
-    python scripts/make_fig4.py [--pair randpair_sN] [--alts | --lambdas] [--flat]
+    python scripts_linear_cifar/make_fig4.py [--pair randpair_sN] [--alts | --lambdas] [--flat]
 """
 
 import argparse

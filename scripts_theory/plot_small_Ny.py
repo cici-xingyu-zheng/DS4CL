@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Figures for the small-N_y residual check (theory_scripts/run_small_Ny.py).
+Figures for the small-N_y residual check (scripts_theory/run_small_Ny.py).
 
   figs_paper/ + figs_all/
     fig_supp_small_Ny_a   mean residual gap G vs N_y / N_s, conflict and
@@ -16,7 +16,7 @@ Colours: the two regimes are the residual shade pair of fig3
 (agreement #fd8d3c, conflict #7f2704).
 
 Usage:
-    python theory_scripts/plot_small_Ny.py [--outdir DIR]
+    python scripts_theory/plot_small_Ny.py [--outdir DIR]
 """
 
 import argparse
@@ -153,7 +153,7 @@ def captions(res, outdir):
              f"exact Lemma-1 covariance C = I + 2R/tr(R) in the exact reweighted solution "
              f"(Eq. 21). Uniform is C = I. G = L1_unif - L1_residual at matched task-2 loss, "
              f"uniform read at shared gain p_s = 2/3. One generator, seed 0 "
-             f"(theory_scripts/run_small_Ny.py -> results/small_Ny.json).")
+             f"(scripts_theory/run_small_Ny.py -> results/small_Ny.json).")
     def g3(v):                                  # Ny = 1 is 0 up to round-off
         return "0" if abs(v) < 1e-12 else f"{1e3 * v:+.2f}"
     tab = "; ".join(

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Figures for the finite-sample validation (theory_scripts/run_finite_n.py).
+Figures for the finite-sample validation (scripts_theory/run_finite_n.py).
 
   figs_paper/ + figs_all/  fig_supp_finite_n  one panel: the two reweighting
                            schemes on a linear axis, where the novelty sign
@@ -18,7 +18,7 @@ Error bars are the t-based 95% CI of the mean over pools
 infinite-sample asymptotes (C = I + 2M/tr(M), Lemma 1).
 
 Usage:
-    python theory_scripts/plot_finite_n.py
+    python scripts_theory/plot_finite_n.py
 """
 
 import argparse

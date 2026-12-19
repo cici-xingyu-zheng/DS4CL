@@ -11,7 +11,7 @@ right edges.
 Output: figs_all/rho_density.{pdf,png}  (not a paper panel)
 
 Usage:
-    python scripts/plot_rho_density.py
+    python scripts_linear_cifar/plot_rho_density.py
 """
 import argparse
 import os

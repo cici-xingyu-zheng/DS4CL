@@ -18,7 +18,7 @@ lambda -> 0 (weighted LS); filled diamond = the default lambda
 u in [0.1, 0.6].
 
 Usage:
-    python scripts/plot_reweight_tradeoff.py
+    python scripts_linear_cifar/plot_reweight_tradeoff.py
 """
 
 import argparse

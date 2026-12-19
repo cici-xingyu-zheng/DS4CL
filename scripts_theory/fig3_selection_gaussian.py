@@ -23,7 +23,7 @@ average. This figure alone does not establish robustness across dimensions,
 map realizations, or budgets.
 
 Run from the repo root:
-    python theory_scripts/fig3_selection_gaussian.py [output_directory]
+    python scripts_theory/fig3_selection_gaussian.py [output_directory]
 Default output: the figure fig3_gaussian.pdf/png goes to figs_all/ (working
 copy only, never figs_paper/), and the numerics diagnostics.csv,
 curve_data.npz, metadata.json go to results/fig3_gaussian/. Passing an

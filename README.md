@@ -76,8 +76,8 @@ reported on a 41-point grid in $`u`$, the normalised position along uniform's
 reachable $`\epsilon_2`$ range. Positive $`G`$ means the rule forgets less than
 uniform at the same Task 2 performance.
 
-**Conventions of the shipped experiment** (`scripts/run_reweight_sweep.py`,
-`scripts/run_selection_sweep.py`): 50 random 5-class CIFAR-100 pairs, a single
+**Conventions of the shipped experiment** (`scripts_linear_cifar/run_reweight_sweep.py`,
+`scripts_linear_cifar/run_selection_sweep.py`): 50 random 5-class CIFAR-100 pairs, a single
 shared 5-neuron head, Task 1 ridge $`10^{-3}\,\mathrm{tr}(X_1^\top X_1)/D`$,
 reweighting with $`\sigma_i^\beta`$ for $`\beta \in \{1, 2, 4\}`$ ($`\beta = 1`$ in
 Fig. 4), fixed-$`\lambda`$ results at the default $`\lambda`$, and hard budgets
@@ -103,9 +103,9 @@ These use only numpy / scipy / matplotlib / seaborn: no torch, no dataset, no
 GPU. Together they run in about a minute on a laptop CPU.
 
 ```bash
-python theory_scripts/fig1_reweighting.py     # Fig. 1: fig1b_1d
-python theory_scripts/fig2_model.py           # Fig. 2: fig2a..fig2f (+ _clean variants)
-python theory_scripts/fig3c_gap_vs_budget.py  # Fig. 3: fig3_gaussian_GvsB
+python scripts_theory/fig1_reweighting.py     # Fig. 1: fig1b_1d
+python scripts_theory/fig2_model.py           # Fig. 2: fig2a..fig2f (+ _clean variants)
+python scripts_theory/fig3c_gap_vs_budget.py  # Fig. 3: fig3_gaussian_GvsB
 ```
 
 Pass a directory as the first argument to write the figures there instead.
@@ -140,14 +140,14 @@ Fig. 1 are closed-form (Fig. 1 is grid quadrature, no sampling).
 Also numpy / scipy / matplotlib only; each pair runs in under a minute.
 
 ```bash
-python theory_scripts/run_finite_n.py    # -> results/finite_n_gap.csv
-python theory_scripts/plot_finite_n.py   # fig_supp_finite_n (+ _clean)
-python theory_scripts/run_small_Ny.py    # -> results/small_Ny.json
-python theory_scripts/plot_small_Ny.py   # fig_supp_small_Ny_{a,b,c}
+python scripts_theory/run_finite_n.py    # -> results/finite_n_gap.csv
+python scripts_theory/plot_finite_n.py   # fig_supp_finite_n (+ _clean)
+python scripts_theory/run_small_Ny.py    # -> results/small_Ny.json
+python scripts_theory/plot_small_Ny.py   # fig_supp_small_Ny_{a,b,c}
 
 # Fig. 8: five sequential tasks. Run before plotting: results/5tasks/ is not committed.
-python theory_scripts/run_5tasks.py                     # ~1 min; -> results/5tasks/ (17 MB)
-python theory_scripts/plot_5tasks_manuscript_lambda.py  # figs_all/5tasks_matched_2row_lam{750,50}
+python scripts_theory/run_5tasks.py                     # ~1 min; -> results/5tasks/ (17 MB)
+python scripts_theory/plot_5tasks_manuscript_lambda.py  # figs_all/5tasks_matched_2row_lam{750,50}
 ```
 
 - **Finite pool** (`fig_supp_finite_n`): the matched-loss gap when the Task 2
@@ -207,8 +207,8 @@ Task 2 row space, $`W_1`$ elsewhere).
 
 ```bash
 rm results/reweight/lambda_sweep.csv    # the sweep resumes per pair, see below
-python scripts/run_reweight_sweep.py    # ~2 min;  -> results/reweight/lambda_sweep.csv
-python scripts/run_selection_sweep.py   # ~3 min;  -> results/reweight/selection_sweep.csv
+python scripts_linear_cifar/run_reweight_sweep.py    # ~2 min;  -> results/reweight/lambda_sweep.csv
+python scripts_linear_cifar/run_selection_sweep.py   # ~3 min;  -> results/reweight/selection_sweep.csv
 ```
 
 `run_reweight_sweep.py` covers reweighting (uniform, and novelty / residual at
@@ -226,13 +226,13 @@ as a sensitivity check. It rewrites its output on each run. Both accept
 `results/reweight/`.
 
 ```bash
-python scripts/diagnose_gap_edge.py
-python scripts/plot_selection_gap.py
+python scripts_linear_cifar/diagnose_gap_edge.py
+python scripts_linear_cifar/plot_selection_gap.py
 
 # Figure 4
-python scripts/make_fig4.py --pair randpair_s2   # fig4a, fig4b, fig4c, fig4c_eps2 (task-2 penalty)
-python scripts/make_fig4.py --alts               # fig4a_alt1..12 (alternative pairs for panel a)
-python scripts/make_fig4.py --lambdas            # fig4c_lambda{100,10,1,0p1,0p01}: 100x .. 0.01x the default lambda
+python scripts_linear_cifar/make_fig4.py --pair randpair_s2   # fig4a, fig4b, fig4c, fig4c_eps2 (task-2 penalty)
+python scripts_linear_cifar/make_fig4.py --alts               # fig4a_alt1..12 (alternative pairs for panel a)
+python scripts_linear_cifar/make_fig4.py --lambdas            # fig4c_lambda{100,10,1,0p1,0p01}: 100x .. 0.01x the default lambda
 ```
 
 Step 3 takes about a minute. The committed `results/` already holds the Step 2
@@ -244,13 +244,13 @@ fig4a needs `--pair randpair_s2`.
 
 ```bash
 # Fig. 10: estimated (rho_a, rho_b) of the 50 pairs, from the committed sweep
-python scripts/plot_rho_density.py            # rho_density
+python scripts_linear_cifar/plot_rho_density.py            # rho_density
 
 # Fig. 13: five-task sequences. Needs the feature cache; run in this order,
 # results/five_task_cifar/ is not committed.
-python scripts/run_5task_cifar.py             # ~4 min; -> results/five_task_cifar/
-python scripts/plot_5task_cifar_settings.py   # -> results/five_task_cifar/settings_u.csv
-python scripts/run_5task_cifar_x1scale.py     # ~1 min; 5tasks_cifar_matched_x1scale
+python scripts_linear_cifar/run_5task_cifar.py             # ~4 min; -> results/five_task_cifar/
+python scripts_linear_cifar/plot_5task_cifar_settings.py   # -> results/five_task_cifar/settings_u.csv
+python scripts_linear_cifar/run_5task_cifar_x1scale.py     # ~1 min; 5tasks_cifar_matched_x1scale
 ```
 
 The 50 sequences extend the 50 pairs with three more five-class tasks; their

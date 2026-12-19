@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """
 Figure + summary for the five-task linear CIFAR-100 matched-loss experiment
-(scripts/run_5task_cifar.py -> results/five_task_cifar/matched.csv).
+(scripts_linear_cifar/run_5task_cifar.py -> results/five_task_cifar/matched.csv).
 
-Layout follows the five-task Gaussian figure (theory_scripts/
+Layout follows the five-task Gaussian figure (scripts_theory/
 plot_5tasks_manuscript_lambda.py): rows = task-1 retention gap and average
 past-task loss gap, x = after task mu = 2..5, novelty and residual, zero line.
 Main figure: 2 x 2, columns = weaker / stronger uniform-reference constraint
@@ -22,7 +22,7 @@ Writes figs_all/5tasks_cifar_matched{,_all}.{pdf,png} + _caption.tex,
 results/five_task_cifar/summary.csv, match_diagnostics.csv and
 main_figure_summary.txt.
 
-Usage (repo root):  python scripts/plot_5task_cifar.py
+Usage (repo root):  python scripts_linear_cifar/plot_5task_cifar.py
 """
 
 import json
@@ -58,7 +58,7 @@ STYLE = {"font.size": 10, "axes.labelsize": 10.5, "axes.titlesize": 10.5,
          "axes.spines.top": False, "axes.spines.right": False,
          "font.family": "sans-serif", "font.sans-serif": ["Helvetica", "Arial", "DejaVu Sans"],
          "mathtext.fontset": "dejavusans"}
-SETTINGS_U = os.path.join(RES, "settings_u.csv")     # from scripts/plot_5task_cifar_settings.py
+SETTINGS_U = os.path.join(RES, "settings_u.csv")     # from scripts_linear_cifar/plot_5task_cifar_settings.py
 
 
 RND = 6                                              # ref_log10 keys rounded for lookups
@@ -312,7 +312,7 @@ def caption(S, D, d, refs, stem):
 def text_summary(S, D, d, refs):
     U = load_u()
     L = ["Five-task CIFAR-100 main figure: numerical summary",
-         "(python scripts/run_5task_cifar.py; plot_5task_cifar_settings.py; plot_5task_cifar.py)", "",
+         "(python scripts_linear_cifar/run_5task_cifar.py; plot_5task_cifar_settings.py; plot_5task_cifar.py)", "",
          "Settings: lambda_unif = c tr(X2^T X2)/D, X2 = full task-2 train features, no 1/N (Fig. 4 normalisation).",
          "u = Fig. 4b normalised task-2 test loss of the uniform reference at STAGE 2; 100(1-u) = % of the",
          "available task-2 loss reduction (task-1 head -> best uniform fit). Reliable range [0.15, 0.6].", ""]

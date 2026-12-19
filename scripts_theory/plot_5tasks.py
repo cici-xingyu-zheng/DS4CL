@@ -17,7 +17,7 @@ matched-loss interpolation of the supporting lambda sweep.
     5tasks_scores           score traces: shared-block fraction of tr(M), tr(M)
     *_lam0.167 / *_lam1.5   sensitivity copies of main_diff and matched
 
-Usage (repo root):  python theory_scripts/plot_5tasks.py [outdir]
+Usage (repo root):  python scripts_theory/plot_5tasks.py [outdir]
 """
 
 import json

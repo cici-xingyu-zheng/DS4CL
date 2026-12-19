@@ -1,11 +1,11 @@
 {
-  "_comment": "Five-task linear CIFAR-100 matched-current-task-loss experiment. Empirical counterpart of the five-task Gaussian figure (theory_scripts/run_5tasks.py). Conventions are inherited from the two-task reweighting experiment (scripts/run_reweight_sweep.py, results/reweight/lambda_sweep.csv) and are NOT re-chosen here.",
+  "_comment": "Five-task linear CIFAR-100 matched-current-task-loss experiment. Empirical counterpart of the five-task Gaussian figure (scripts_theory/run_5tasks.py). Conventions are inherited from the two-task reweighting experiment (scripts_linear_cifar/run_reweight_sweep.py, results/reweight/lambda_sweep.csv) and are NOT re-chosen here.",
   "n_sequences": 50,
   "n_tasks": 5,
   "classes_per_task": 5,
   "pair_generator_seed": 0,
   "sequences_file": "configs/five_task_cifar_sequences.json",
-  "_sequences_note": "Class lists of the 50 sequences (5 tasks x 5 fine classes each). scripts/run_5task_cifar.py reads the sequences from this file; the two seeds below record how it was generated and are used only to check the file against the generator.",
+  "_sequences_note": "Class lists of the 50 sequences (5 tasks x 5 fine classes each). scripts_linear_cifar/run_5task_cifar.py reads the sequences from this file; the two seeds below record how it was generated and are used only to check the file against the generator.",
   "_tasks_note": "Tasks 1-2 of sequence i are exactly the classes of randpair_s{i} from generate_random_pairs(n_pairs=50, classes_per_task=5, seed=0), i.e. the 50 pairs of the two-task experiment. Tasks 3-5 are 15 further fine classes drawn without replacement from the 90 classes not used by that pair, with np.random.RandomState(extra_class_seed_base + i), split in draw order into three tasks of 5.",
   "extra_class_seed_base": 1000,
   "head": "single",
@@ -34,7 +34,7 @@
     3.0,
     3.6989700043360187
   ],
-  "_reference_note": "Uniform-reference settings, as multiples (ratio) of the FIXED lambda of Fig. 4c, lambda_0 = 1e-2 tr(X2^T X2)/D (same function and inputs as scripts/run_reweight_sweep.py; checked per pair to 1e-7). MAIN FIGURE: ratio 10^3 = 1000 (lambda_unif = 10 tr(X2^T X2)/D, weaker constraint) and ratio 5000 = 10^3.69897 (lambda_unif = 50 tr(X2^T X2)/D, stronger constraint). 5000 is not on the 8-per-decade candidate grid: uniform is run directly at that lambda (losses.npz L_unif_ref) and the novelty / residual candidates stay on the grid, so the matching protocol is unchanged. Each setting is located on the two-task trade-off by Fig. 4b's u = (eps2 - eps2_min)/(eps2_max - eps2_min) from uniform's monotone branch (scripts/plot_5task_cifar_settings.py); Fig. 4b's reliable range is u in [0.15, 0.6]. At ratio 10^3 eight of 50 pairs fall below u = 0.15; their matched comparisons are valid (matching depends only on the five-task trajectories) and are kept, flagged as outside the reliable range. The other ratios are sensitivity runs.",
+  "_reference_note": "Uniform-reference settings, as multiples (ratio) of the FIXED lambda of Fig. 4c, lambda_0 = 1e-2 tr(X2^T X2)/D (same function and inputs as scripts_linear_cifar/run_reweight_sweep.py; checked per pair to 1e-7). MAIN FIGURE: ratio 10^3 = 1000 (lambda_unif = 10 tr(X2^T X2)/D, weaker constraint) and ratio 5000 = 10^3.69897 (lambda_unif = 50 tr(X2^T X2)/D, stronger constraint). 5000 is not on the 8-per-decade candidate grid: uniform is run directly at that lambda (losses.npz L_unif_ref) and the novelty / residual candidates stay on the grid, so the matching protocol is unchanged. Each setting is located on the two-task trade-off by Fig. 4b's u = (eps2 - eps2_min)/(eps2_max - eps2_min) from uniform's monotone branch (scripts_linear_cifar/plot_5task_cifar_settings.py); Fig. 4b's reliable range is u in [0.15, 0.6]. At ratio 10^3 eight of 50 pairs fall below u = 0.15; their matched comparisons are valid (matching depends only on the five-task trajectories) and are kept, flagged as outside the reliable range. The other ratios are sensitivity runs.",
   "weights": "raw",
   "beta": 1.0,
   "pca_rank": 20,

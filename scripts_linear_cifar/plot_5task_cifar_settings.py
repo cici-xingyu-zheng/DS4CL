@@ -23,7 +23,7 @@ the per-pair u range of each setting marked.
 Writes figs_all/5tasks_cifar_settings_fig4b.{pdf,png} + _caption.tex,
 results/five_task_cifar/settings_u.csv and settings_check.txt.
 
-Usage (repo root):  python scripts/plot_5task_cifar_settings.py
+Usage (repo root):  python scripts_linear_cifar/plot_5task_cifar_settings.py
 """
 
 import json

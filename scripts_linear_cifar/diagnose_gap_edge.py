@@ -19,7 +19,7 @@ Outputs: results/reweight/gap_edge_diag.csv, results/reweight/gap_edge_u_lo.txt
          working figure figs_all/reweight_gap_edge_diag.{pdf,png}
 
 Usage:
-    python scripts/diagnose_gap_edge.py
+    python scripts_linear_cifar/diagnose_gap_edge.py
 """
 
 import os

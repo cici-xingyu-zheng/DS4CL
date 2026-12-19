@@ -3,8 +3,8 @@
 Five-task linear CIFAR-100: retention at matched current-task loss.
 
 Empirical counterpart of the five-task Gaussian figure
-(theory_scripts/run_5tasks.py + plot_5tasks_manuscript_lambda.py), built on the
-two-task reweighting experiment (scripts/run_reweight_sweep.py). All model,
+(scripts_theory/run_5tasks.py + plot_5tasks_manuscript_lambda.py), built on the
+two-task reweighting experiment (scripts_linear_cifar/run_reweight_sweep.py). All model,
 loss, score and split conventions are inherited from that experiment; the
 config file only records them (configs/five_task_cifar.json).
 
@@ -56,8 +56,8 @@ Outputs (results/five_task_cifar/)
     validation.txt   checks (stage-2 reproduction, normal equations, disjointness)
 
 Usage (repo root):
-    python scripts/run_5task_cifar.py                 # 50 sequences, ~10 min CPU
-    python scripts/run_5task_cifar.py --limit 2 --out some_dir   # smoke
+    python scripts_linear_cifar/run_5task_cifar.py                 # 50 sequences, ~10 min CPU
+    python scripts_linear_cifar/run_5task_cifar.py --limit 2 --out some_dir   # smoke
 """
 
 import argparse
@@ -420,7 +420,7 @@ def main():
             w.writerow({k: r.get(k, "") for k in MCOLS})
     json.dump(seqs, open(os.path.join(args.out, "sequences.json"), "w"), indent=1)
     json.dump(dict(config=CFG, lam_ref=lam_refs, n_sequences=nS, runtime_s=time.time() - t0,
-                   command="python scripts/run_5task_cifar.py",
+                   command="python scripts_linear_cifar/run_5task_cifar.py",
                    torch=torch.__version__, numpy=np.__version__),
               open(os.path.join(args.out, "meta.json"), "w"), indent=1)
     with open(os.path.join(args.out, "validation.txt"), "w") as fh:

@@ -32,7 +32,7 @@ Layout:
     4. MAIN
 
 Run from the repo root:
-    python theory_scripts/fig3c_gap_vs_budget.py [output_directory]
+    python scripts_theory/fig3c_gap_vs_budget.py [output_directory]
 Default: figures fig3c_G_* -> figs_all/ (working copies only), numerics ->
 results/fig3c_G/. The assembled three-panel fig3_gaussian_GvsB (panels a, b of
 fig3_gaussian, panel c replaced by G vs B) goes to figs_paper/ and figs_all/.

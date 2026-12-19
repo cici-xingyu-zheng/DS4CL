@@ -23,8 +23,8 @@ results/reweight/lambda_sweep.csv. Resumable per pair: pairs already in the
 output file are skipped, so delete the file (or pass --output) to recompute.
 
 Usage:
-    python scripts/run_reweight_sweep.py                  # 50 pairs
-    python scripts/run_reweight_sweep.py --limit-pairs 3  # smoke
+    python scripts_linear_cifar/run_reweight_sweep.py                  # 50 pairs
+    python scripts_linear_cifar/run_reweight_sweep.py --limit-pairs 3  # smoke
 """
 
 import argparse

@@ -26,8 +26,8 @@ Layout of this file:
     3. MAIN
 
 Run from the repo root:
-    python theory_scripts/fig1_reweighting.py            # -> figs_paper/ + figs_all/
-    python theory_scripts/fig1_reweighting.py <outdir>   # override both (testing)
+    python scripts_theory/fig1_reweighting.py            # -> figs_paper/ + figs_all/
+    python scripts_theory/fig1_reweighting.py <outdir>   # override both (testing)
 """
 
 import os
