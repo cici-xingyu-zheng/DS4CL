@@ -93,7 +93,9 @@ pip install -r requirements.txt
 ```
 
 All commands run from the repo root. Every script is deterministic (fixed
-seeds), so a rerun reproduces the committed results and figures byte for byte.
+seeds), so a rerun reproduces the committed results and figures; the PDFs of
+Fig. 3 and of the attribute figures differ only in their embedded creation
+date.
 Paper figures go to `figs_paper/`; every script also writes a working copy to
 `figs_all/`, which is not tracked.
 
@@ -104,7 +106,7 @@ GPU. Together they run in about a minute on a laptop CPU.
 
 ```bash
 python scripts_theory/fig1_reweighting.py     # Fig. 1: fig1b_1d
-python scripts_theory/fig2_model.py           # Fig. 2: fig2a..fig2f (+ _clean variants)
+python scripts_theory/fig2_model.py           # Fig. 2: fig2a_clean..fig2f_clean
 python scripts_theory/fig3c_gap_vs_budget.py  # Fig. 3: fig3_gaussian_GvsB
 ```
 
@@ -135,13 +137,15 @@ Losses are evaluated as exact population quantities given the training
 covariance; there is no test-set sampling. Fig. 2 panels a, e, f and all of
 Fig. 1 are closed-form (Fig. 1 is grid quadrature, no sampling).
 
-### Supplementary theory figures
+### Supplementary theory figures (Figures 6-8)
 
 Also numpy / scipy / matplotlib only; each pair runs in under a minute.
 
 ```bash
+# Fig. 6
 python scripts_theory/run_finite_n.py    # -> results/finite_n_gap.csv
-python scripts_theory/plot_finite_n.py   # fig_supp_finite_n (+ _clean)
+python scripts_theory/plot_finite_n.py   # fig_supp_finite_n_clean
+# Fig. 7
 python scripts_theory/run_small_Ny.py    # -> results/small_Ny.json
 python scripts_theory/plot_small_Ny.py   # fig_supp_small_Ny_{a,b,c}
 
@@ -150,7 +154,7 @@ python scripts_theory/run_5tasks.py                     # ~1 min; -> results/5ta
 python scripts_theory/plot_5tasks_manuscript_lambda.py  # figs_all/5tasks_matched_2row_lam{750,50}
 ```
 
-- **Finite pool** (`fig_supp_finite_n`): the matched-loss gap when the Task 2
+- **Finite pool** (`fig_supp_finite_n_clean`): the matched-loss gap when the Task 2
   covariance is estimated from $`n`$ samples rather than known exactly, for
   $`n/N_s \in \{2, \ldots, 100\}`$ ($`N_s = 200`$, 12 pools per $`n`$).
 - **Small target dimension** (`fig_supp_small_Ny`): the residual gap with the
@@ -160,7 +164,7 @@ python scripts_theory/plot_5tasks_manuscript_lambda.py  # figs_all/5tasks_matche
   at matched current-task loss for agreement, conflict and switching sequences
   (the Fig. 2 model, 100 realizations, settings in `run_5tasks_config.json`).
 
-### CIFAR-100 experiments (Figures 4, 10, 13)
+### CIFAR-100 experiments (Figures 4, 10, 11, 13)
 
 Setting: 50 random task pairs (`generate_random_pairs(seed=0)`, named
 `randpair_s0` .. `randpair_s49`). Each pair is two disjoint sets of 5 CIFAR-100
@@ -228,8 +232,9 @@ python scripts_linear_cifar/diagnose_gap_edge.py
 python scripts_linear_cifar/plot_selection_gap.py
 
 # Figure 4
-python scripts_linear_cifar/make_fig4.py --pair randpair_s2   # fig4a, fig4b, fig4c, fig4c_eps2 (task-2 penalty)
-python scripts_linear_cifar/make_fig4.py --alts               # fig4a_alt1..12 (alternative pairs for panel a)
+python scripts_linear_cifar/make_fig4.py --pair randpair_s2   # fig4a, fig4b, fig4c, fig4c_eps2 (Fig. 11b)
+# Figure 11: panel b is fig4c_eps2 above; panel a, two of its three pairs
+python scripts_linear_cifar/make_fig4.py --fig11              # fig11a_randpair_s17, fig11a_randpair_s42
 ```
 
 Step 3 takes about a minute. The committed `results/` already holds the Step 2
@@ -284,11 +289,11 @@ scale is set by the displayed cells.
 **Data.** Neither dataset is downloaded automatically.
 
 - CUB-200-2011: <https://www.vision.caltech.edu/datasets/cub_200_2011/>
-  (`CUB_200_2011.tgz`, about 1.1 GB). Extract it inside `data/CUB_200_2011/`,
-  which gives `data/CUB_200_2011/CUB_200_2011/` (images, `images.txt`, ...)
-  next to `data/CUB_200_2011/attributes.txt`.
-- Animals with Attributes 2: <https://cvml.ista.ac.at/AwA2/> (`AwA2-base.zip`
-  for the attribute tables and `AwA2-data.zip`, about 13 GB, for the images).
+  (the "Images and annotations" download, 1.1 GB). Extract it inside
+  `data/CUB_200_2011/`, which gives `data/CUB_200_2011/CUB_200_2011/` (images,
+  `images.txt`, ...) next to `data/CUB_200_2011/attributes.txt`.
+- Animals with Attributes 2: <https://cvml.ista.ac.at/AwA2/> (`AwA2-base.zip`,
+  32K, for the attribute tables and `AwA2-data.zip`, 13 GB, for the images).
   Extract both into `data/`, which gives `data/Animals_with_Attributes2/`.
 
 Other locations work too: pass them with `--cub-dir` / `--cub_dir` and
@@ -346,16 +351,13 @@ python scripts_linear_attribute/run_awa2_panel.py $AWA --attr-indices $(seq 0 84
     --der-grades 21 43 64 85 --output $R/awa2_reweight_k85.csv
 ```
 
-The eight AwA2 attributes (plankton, ocean, water, flippers, swims, ground,
-quadrapedal, hands) were chosen for readout transferability:
-`screen_awa2_attributes.py` fits one-attribute heads on random disjoint halves
-of the classes and ranks the 85 attributes by how well the two heads agree.
-The eight used are the highest-ranked attributes whose within-half target
-variance is at least 0.01.
+The eight AwA2 attributes are plankton, ocean, water, flippers, swims, ground,
+quadrapedal and hands (indices 53, 73, 75, 18, 36, 74, 45, 19).
+`screen_awa2_attributes.py` ranks the 85 attributes.
 
 ```bash
 python scripts_linear_attribute/screen_awa2_attributes.py \
-    --awa-dir data/Animals_with_Attributes2 --model dino_vits16   # a few seconds; table + figs_all/awa2_attr_screen.pdf
+    --awa-dir data/Animals_with_Attributes2 --model dino_vits16   # a few seconds; prints the ranked table
 ```
 
 **Thread count.** The solves are deterministic for a fixed number of BLAS /
@@ -395,8 +397,7 @@ python scripts_linear_attribute/plot_colmix_levels.py --input results/attribute/
 time (the CSV column `rho_b` is the plain cosine). `--subsample awa2 3000`
 draws the 3,000 pairs with a fixed seed, so Figs. 5c and 17 show the same
 pairs. The dashed line on the residual panels is $`\hat\rho_b = \hat\rho_a/2`$.
-The scripts write PDFs; the `.png` files in `figs_paper/` are 300-dpi renders
-of them.
+These scripts write PDFs only.
 
 **Fig. 9: estimator calibration.** Simulated task pairs from the structured
 model at the CIFAR-100 dimensions ($`D = 768`$, $`N = 2500`$, 5 outputs, PCA rank
