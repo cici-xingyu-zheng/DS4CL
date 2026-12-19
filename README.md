@@ -100,11 +100,12 @@ a few extra diagnostic figures) to `figs_all/`, which is not tracked.
 ### Theory and simulation (Figures 1-3)
 
 These use only numpy / scipy / matplotlib / seaborn: no torch, no dataset, no
-GPU. Together they run in under a minute on a laptop CPU.
+GPU. Together they run in about a minute on a laptop CPU.
 
 ```bash
-python theory_scripts/fig1_reweighting.py   # fig1b_1d
-python theory_scripts/fig2_model.py         # fig2a..fig2f (+ _clean variants)
+python theory_scripts/fig1_reweighting.py     # Fig. 1: fig1b_1d
+python theory_scripts/fig2_model.py           # Fig. 2: fig2a..fig2f (+ _clean variants)
+python theory_scripts/fig3c_gap_vs_budget.py  # Fig. 3: fig3_gaussian_GvsB
 ```
 
 Pass a directory as the first argument to write the figures there instead.
@@ -143,6 +144,10 @@ python theory_scripts/run_finite_n.py    # -> results/finite_n_gap.csv
 python theory_scripts/plot_finite_n.py   # fig_supp_finite_n (+ _clean)
 python theory_scripts/run_small_Ny.py    # -> results/small_Ny.json
 python theory_scripts/plot_small_Ny.py   # fig_supp_small_Ny_{a,b,c}
+
+# Fig. 8: five sequential tasks. Run before plotting: results/5tasks/ is not committed.
+python theory_scripts/run_5tasks.py                     # ~1 min; -> results/5tasks/ (17 MB)
+python theory_scripts/plot_5tasks_manuscript_lambda.py  # figs_all/5tasks_matched_2row_lam{750,50}
 ```
 
 - **Finite pool** (`fig_supp_finite_n`): the matched-loss gap when the Task 2
@@ -151,11 +156,14 @@ python theory_scripts/plot_small_Ny.py   # fig_supp_small_Ny_{a,b,c}
 - **Small target dimension** (`fig_supp_small_Ny`): the residual gap with the
   realised rank-$`N_y`$ score matrix instead of its block mean, against $`N_y`$
   and over the $`(\rho_a, \rho_b)`$ plane ($`N_s = 20`$).
+- **Five tasks** (`5tasks_matched_2row`): task-1 and average past-task loss gaps
+  at matched current-task loss for agreement, conflict and switching sequences
+  (the Fig. 2 model, 100 realizations, settings in `run_5tasks_config.json`).
 
 Each figure has a `_caption.txt` sidecar in `figs_paper/` with the exact
 parameters and the numbers behind it.
 
-### CIFAR-100 experiments (Figure 4)
+### CIFAR-100 experiments (Figures 4, 10, 13)
 
 Setting: 50 random task pairs (`generate_random_pairs(seed=0)`, named
 `randpair_s0` .. `randpair_s49`). Each pair is two disjoint sets of 5 CIFAR-100
@@ -226,4 +234,20 @@ python scripts/make_fig4.py --lambdas            # fig4c_lambda{100,10,1,0p1,0p0
 Step 3 takes about a minute. The committed `results/` already holds the Step 2
 outputs, so Step 3 can be run on a fresh clone without the feature cache.
 A bare `make_fig4.py` picks the median-$`\rho_a`$ pair for panel a; the paper's
-fig4a uses `--pair randpair_s2`.
+fig4a needs `--pair randpair_s2`.
+
+**Further figures.** These write to `figs_all/` only.
+
+```bash
+# Fig. 10: estimated (rho_a, rho_b) of the 50 pairs, from the committed sweep
+python scripts/plot_rho_density.py            # rho_density
+
+# Fig. 13: five-task sequences. Needs the feature cache; run in this order,
+# results/five_task_cifar/ is not committed.
+python scripts/run_5task_cifar.py             # ~4 min; -> results/five_task_cifar/
+python scripts/plot_5task_cifar_settings.py   # -> results/five_task_cifar/settings_u.csv
+python scripts/run_5task_cifar_x1scale.py     # ~1 min; 5tasks_cifar_matched_x1scale
+```
+
+The 50 sequences extend the 50 pairs with three more five-class tasks; their
+class lists are read from `configs/five_task_cifar_sequences.json`.
