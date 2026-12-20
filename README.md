@@ -93,11 +93,36 @@ pip install -r requirements.txt
 ```
 
 All commands run from the repo root. Every script is deterministic (fixed
-seeds), so a rerun reproduces the committed results and figures; the PDFs of
-Fig. 3 and of the attribute figures differ only in their embedded creation
-date.
-Paper figures go to `figs_paper/`; every script also writes a working copy to
-`figs_all/`, which is not tracked.
+seeds), so a rerun reproduces the committed results and figures; some PDFs (Figs.
+3, 5, 8, 9 and 14-19) differ only in their embedded creation date.
+Paper figures go to `figs_paper/`, named by their figure number in the paper;
+most scripts also write a working copy to `figs_all/`, which is not tracked.
+
+| Figure | Script | Output in `figs_paper/` |
+|---|---|---|
+| 1d | `scripts_theory/fig1_reweighting.py` | `fig1d_sampling_schemes` |
+| 2a-f | `scripts_theory/fig2_model.py` | `fig2a_uniform_tradeoff`, `fig2b_agreement`, `fig2c_conflict`, `fig2d_retention_gap`, `fig2e_novelty_plane`, `fig2f_residual_plane` |
+| 3 | `scripts_theory/fig3c_gap_vs_budget.py` | `fig3_hard_selection` |
+| 4a-c | `scripts_linear_cifar/make_fig4.py --pair randpair_s2` | `fig4a_tradeoff`, `fig4b_matched_gap`, `fig4c_fixed_lambda` |
+| 5b, 5c | `scripts_linear_attribute/plot_new_fig5.py --panel 5b` / `5c` | `fig5b_cub_reweight`, `fig5c_awa2_reweight` |
+| 6 | `scripts_theory/plot_finite_n.py` | `fig6_finite_n` |
+| 7a-c | `scripts_theory/plot_small_Ny.py` | `fig7a_residual_gap`, `fig7b_sign_accuracy`, `fig7c_similarity_plane` |
+| 8a, 8b | `scripts_theory/plot_5tasks_manuscript_lambda.py` | `fig8a_five_tasks_lam750`, `fig8b_five_tasks_lam50` |
+| 9 | `scripts_linear_attribute/plot_estimator_calibration.py --figs noise` | `fig9_estimator_calibration` |
+| 10 | `scripts_linear_cifar/plot_rho_density.py` | `fig10_rho_density` |
+| 11a | `scripts_linear_cifar/make_fig4.py --fig11` | `fig11a_randpair_s17`, `fig11a_randpair_s42`, `fig11a_randpair_s19` |
+| 11b | `scripts_linear_cifar/make_fig4.py --pair randpair_s2` | `fig11b_task2_penalty` |
+| 13 | `scripts_linear_cifar/run_5task_cifar_x1scale.py` | `fig13_five_task_cifar` |
+| 14 | `scripts_nonlinear/plot_cifar_mlp.py` (MLP input) | `fig14_cifar_mlp` |
+| 15 | `scripts_nonlinear/plot_cifar_mlp.py` (end-to-end input) | `fig15_e2e` |
+| 16 | `scripts_nonlinear/plot_e2e_multitask_figure.py --metric loss` | `fig16_e2e_multitask` |
+| 17 | `scripts_linear_attribute/plot_new_fig5.py --panel 17` | `fig17_awa2_hardsel` |
+| 18a, 18b | `scripts_linear_attribute/plot_new_fig5.py --panel 18a` / `18b` | `fig18a_cub_15_outputs`, `fig18b_awa2_85_outputs` |
+| 19 | `scripts_linear_attribute/plot_colmix_levels.py` | `fig19_awa2_permutation_levels` |
+
+Each is a pdf and a png, except the attribute figures (5, 9, 17-19), which are
+pdf only. Panels 1a-c and 5a are schematics with no script, and Fig. 12 is not
+in this repo. The full commands, with the runs each plot needs, are below.
 
 ### Theory and simulation (Figures 1-3)
 
@@ -105,9 +130,9 @@ These use only numpy / scipy / matplotlib / seaborn: no torch, no dataset, no
 GPU. Together they run in about a minute on a laptop CPU.
 
 ```bash
-python scripts_theory/fig1_reweighting.py     # Fig. 1: fig1b_1d
-python scripts_theory/fig2_model.py           # Fig. 2: fig2a_clean..fig2f_clean
-python scripts_theory/fig3c_gap_vs_budget.py  # Fig. 3: fig3_gaussian_GvsB
+python scripts_theory/fig1_reweighting.py     # Fig. 1d: fig1d_sampling_schemes
+python scripts_theory/fig2_model.py           # Fig. 2: fig2a_uniform_tradeoff .. fig2f_residual_plane
+python scripts_theory/fig3c_gap_vs_budget.py  # Fig. 3: fig3_hard_selection
 ```
 
 Pass a directory as the first argument to write the figures there instead.
@@ -144,23 +169,23 @@ Also numpy / scipy / matplotlib only; each pair runs in under a minute.
 ```bash
 # Fig. 6
 python scripts_theory/run_finite_n.py    # -> results/finite_n_gap.csv
-python scripts_theory/plot_finite_n.py   # fig_supp_finite_n_clean
+python scripts_theory/plot_finite_n.py   # fig6_finite_n
 # Fig. 7
 python scripts_theory/run_small_Ny.py    # -> results/small_Ny.json
-python scripts_theory/plot_small_Ny.py   # fig_supp_small_Ny_{a,b,c}
+python scripts_theory/plot_small_Ny.py   # fig7a_residual_gap, fig7b_sign_accuracy, fig7c_similarity_plane
 
 # Fig. 8: five sequential tasks. Run before plotting: results/5tasks/ is not committed.
 python scripts_theory/run_5tasks.py                     # ~1 min; -> results/5tasks/ (17 MB)
-python scripts_theory/plot_5tasks_manuscript_lambda.py figs_paper  # 5tasks_matched_2row_lam{750,50}
+python scripts_theory/plot_5tasks_manuscript_lambda.py  # fig8a_five_tasks_lam750, fig8b_five_tasks_lam50
 ```
 
-- **Finite pool** (`fig_supp_finite_n_clean`): the matched-loss gap when the Task 2
+- **Finite pool** (`fig6_finite_n`): the matched-loss gap when the Task 2
   covariance is estimated from $`n`$ samples rather than known exactly, for
   $`n/N_s \in \{2, \ldots, 100\}`$ ($`N_s = 200`$, 12 pools per $`n`$).
-- **Small target dimension** (`fig_supp_small_Ny`): the residual gap with the
+- **Small target dimension** (`fig7a`-`fig7c`): the residual gap with the
   realised rank-$`N_y`$ score matrix instead of its block mean, against $`N_y`$
   and over the $`(\rho_a, \rho_b)`$ plane ($`N_s = 20`$).
-- **Five tasks** (`5tasks_matched_2row`): task-1 and average past-task loss gaps
+- **Five tasks** (`fig8a`, `fig8b`): task-1 and average past-task loss gaps
   at matched current-task loss for agreement, conflict and switching sequences
   (the Fig. 2 model, 100 realizations, settings in `run_5tasks_config.json`).
 
@@ -231,28 +256,27 @@ as a sensitivity check. It rewrites its output on each run. Both accept
 python scripts_linear_cifar/diagnose_gap_edge.py
 python scripts_linear_cifar/plot_selection_gap.py
 
-# Figure 4
-python scripts_linear_cifar/make_fig4.py --pair randpair_s2   # fig4a, fig4b, fig4c, fig4c_eps2 (Fig. 11b)
-# Figure 11: panel b is fig4c_eps2 above; panel a, its three pairs
+# Figure 4, and Fig. 11b
+python scripts_linear_cifar/make_fig4.py --pair randpair_s2   # fig4a_tradeoff, fig4b_matched_gap, fig4c_fixed_lambda, fig11b_task2_penalty
+# Figure 11a, its three pairs (panel b is written by the line above)
 python scripts_linear_cifar/make_fig4.py --fig11              # fig11a_randpair_s17, fig11a_randpair_s42, fig11a_randpair_s19
 ```
 
 Step 3 takes about a minute. The committed `results/` already holds the Step 2
 outputs, so Step 3 can be run on a fresh clone without the feature cache.
 A bare `make_fig4.py` picks the median-$`\rho_a`$ pair for panel a; the paper's
-fig4a needs `--pair randpair_s2`.
+Fig. 4a needs `--pair randpair_s2`.
 
-**Further figures.** These write to `figs_all/`; `DS4CL_FIG_BOTH=1` also writes
-the committed copies in `figs_paper/`.
+**Further figures.**
 
 ```bash
 # Fig. 10: estimated (rho_a, rho_b) of the 50 pairs, from the committed sweep
-DS4CL_FIG_BOTH=1 python scripts_linear_cifar/plot_rho_density.py            # rho_density
+python scripts_linear_cifar/plot_rho_density.py            # fig10_rho_density
 
 # Fig. 13: five-task sequences. Needs the feature cache; run in this order,
 # results/five_task_cifar/ is not committed.
 python scripts_linear_cifar/run_5task_cifar.py             # ~4 min; -> results/five_task_cifar/
-DS4CL_FIG_BOTH=1 python scripts_linear_cifar/run_5task_cifar_x1scale.py     # ~1 min; 5tasks_cifar_matched_x1scale
+python scripts_linear_cifar/run_5task_cifar_x1scale.py     # ~1 min; fig13_five_task_cifar
 ```
 
 The 50 sequences extend the 50 pairs with three more five-class tasks; their
@@ -371,28 +395,24 @@ The CUB-200 solves are unaffected.
 **Figures.** Plotting takes a few seconds per panel and needs only the CSVs.
 
 ```bash
-PLOT="--gap grel --mean-u-lo 0.4 --rho-b-alpha 0.5 --draw-min-count 5 --min-count 5 --figdir figs_paper"
-
-# Fig. 5b -> fig5_cub_reweight_mean_u40_fig5b_grel_rbalpha0.5.pdf
-python scripts_linear_attribute/plot_new_fig5.py --only cub --parts reweight \
-    --csv-tag cub _k8 --cub-bins 6 $PLOT --suffix _fig5b
-# Fig. 5c -> fig5_awa2_reweight_mean_u40_fig5c_grel_rbalpha0.5.pdf
-python scripts_linear_attribute/plot_new_fig5.py --only awa2 --parts reweight \
-    --csv-tag awa2 _k8 --subsample awa2 3000 --coords awa2 sweep $PLOT --suffix _fig5c
-# Fig. 17 -> fig5_awa2_hardsel_mean_u40_fig17_grel_rbalpha0.5.pdf
-python scripts_linear_attribute/plot_new_fig5.py --only awa2 --parts hardsel \
-    --csv-tag awa2 _k8 --subsample awa2 3000 --coords awa2 sweep --budget-only-title $PLOT --suffix _fig17
-# Fig. 18a -> fig5_cub_reweight_mean_u40_fig18a_grel_rbalpha0.5.pdf
-python scripts_linear_attribute/plot_new_fig5.py --only cub --parts reweight \
-    --csv-tag cub _k15 --cub-bins 6 $PLOT --suffix _fig18a
-# Fig. 18b -> fig5_awa2_reweight_mean_u40_fig18b_grel_rbalpha0.5.pdf
-python scripts_linear_attribute/plot_new_fig5.py --only awa2 --parts reweight \
-    --csv-tag awa2 _k85 --coords awa2 sweep $PLOT --suffix _fig18b
-# Fig. 19 -> fig5_awa2_levels_fig19_grel_rbalpha0.5.pdf
+python scripts_linear_attribute/plot_new_fig5.py --panel 5b    # Fig. 5b  -> fig5b_cub_reweight.pdf
+python scripts_linear_attribute/plot_new_fig5.py --panel 5c    # Fig. 5c  -> fig5c_awa2_reweight.pdf
+python scripts_linear_attribute/plot_new_fig5.py --panel 17    # Fig. 17  -> fig17_awa2_hardsel.pdf
+python scripts_linear_attribute/plot_new_fig5.py --panel 18a   # Fig. 18a -> fig18a_cub_15_outputs.pdf
+python scripts_linear_attribute/plot_new_fig5.py --panel 18b   # Fig. 18b -> fig18b_awa2_85_outputs.pdf
+# Fig. 19 -> fig19_awa2_permutation_levels.pdf
 python scripts_linear_attribute/plot_colmix_levels.py --input results/attribute/awa2_reweight_k85.csv \
-    --rho-b-alpha 0.5 --short-titles --min-count 5 \
-    --output figs_paper/fig5_awa2_levels_fig19_grel_rbalpha0.5.pdf
+    --rho-b-alpha 0.5 --short-titles --min-count 5
 ```
+
+`--panel` selects the CSV and the settings of that panel (`PANELS` in
+`plot_new_fig5.py`) and writes it to `figs_paper/` under its figure name. All
+five share the protocol `--gap grel --mean-u-lo 0.4 --rho-b-alpha 0.5
+--draw-min-count 5 --min-count 5`: the relative gap, averaged over
+$`u \in [0.4, 0.6]`$, with cells of fewer than 5 pairs left blank. The CUB-200
+panels use `--cub-bins 6`; Figs. 5c and 17 use `--subsample awa2 3000`; the
+AwA2 panels bin on the sweep estimators (`--coords awa2 sweep`). Options given
+after `--panel` override the preset.
 
 `--rho-b-alpha 0.5` applies the $`\sqrt 2`$ factor of $`\hat\rho_b`$ at plot
 time (the CSV column `rho_b` is the plain cosine). `--subsample awa2 3000`
@@ -409,9 +429,9 @@ dataset or feature cache is needed.
 python scripts_linear_attribute/check_estimator_calibration.py --preset cifar --k 20 \
     --Ns 10 20 50 --alphas 0.5 --sigma-x 0 0.1 0.3 0.5 1.0 \
     --output results/attribute/estimator_calibration_cifar_k20_ns10-50.csv      # ~5 min
-python scripts_linear_attribute/plot_estimator_calibration.py --figs noise --figdir figs_paper \
+python scripts_linear_attribute/plot_estimator_calibration.py --figs noise \
     --input results/attribute/estimator_calibration_cifar_k20_ns10-50.csv
-#   -> estimator_calibration_cifar_k20_ns10-50_noise.pdf
+#   -> figs_paper/fig9_estimator_calibration.pdf
 ```
 
 ### Nonlinear CIFAR-100 experiments (Figures 14, 15, 16)
