@@ -9,8 +9,9 @@ and selection rule, means over task pairs of:
   forgetting    task-1 test accuracy before minus after task 2
   1 - CKA       one minus the linear CKA between the task-1 model's and the
                 task-2 model's features of the task-1 test images
-  weight change relative change ||delta|| / ||theta|| of the backbone
-                parameter groups during task 2 (mean over groups)
+  weight change relative change ||delta|| / ||theta|| of all backbone
+                weights during task 2 (the w_backbone column); the smallest
+                and largest per-group values are printed on a second line
   own head / task-1 head / refit probe
                 task-1 test accuracy after task 2 with the model's own readout,
                 with the task-1 readout applied to the new features, and with a
@@ -56,9 +57,12 @@ def main():
         final[["pair_name", "budget", "method", "acc1_W1", "acc1_W2", "acc2_W2"]],
         on=["pair_name", "budget", "method"], how="left")
     t2 = t2.assign(drift=1.0 - t2[args.metric], forgetting=t2["acc1_W1"] - t2["acc1_W2"])
-    wcols = [c for c in t2.columns if c in ("w_embed", "w_final_norm") or c.startswith("w_block")]
-    wcols = [c for c in wcols if t2[c].notna().any()]
-    t2["w_backbone"] = t2[wcols].mean(axis=1) if wcols else np.nan
+    # w_backbone: relative L2 change of ALL backbone weights, ||delta|| / ||theta||,
+    # as written by run_e2e_sweep.group_change (NaN when the backbone is frozen).
+    if "w_backbone" not in t2.columns:
+        t2["w_backbone"] = np.nan
+    gcols = [c for c in t2.columns if c in ("w_embed", "w_final_norm") or c.startswith("w_block")]
+    gcols = [c for c in gcols if t2[c].notna().any()]
 
     probe_path = final_path.with_name(final_path.stem + "_probe.csv")
     probe = pd.read_csv(probe_path) if probe_path.exists() else None
@@ -81,6 +85,10 @@ def main():
                 q = probe[(probe["method"] == methods[k]) & np.isclose(probe["budget"], b)]
                 line += f" {q['acc_own'].mean():9.3f} {q['acc_oldhead'].mean():11.3f} {q['acc_probe'].mean():11.3f}"
             print(line)
+            if gcols:
+                gm = g[gcols].mean()
+                print(f"{'':17s} per-group weight change: min {gm.min():.2e} ({gm.idxmin()[2:]}), "
+                      f"max {gm.max():.2e} ({gm.idxmax()[2:]})")
     shown = t2[t2["method"].isin([methods[k] for k in keys])].dropna(subset=["drift", "forgetting"])
     if len(shown) >= 3 and shown["drift"].nunique() > 1 and shown["forgetting"].nunique() > 1:
         rho, _ = spearmanr(shown["drift"], shown["forgetting"])
