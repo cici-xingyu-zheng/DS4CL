@@ -474,14 +474,16 @@ python scripts_nonlinear/report_e2e_diagnostics.py --input results/nonlinear/e2e
 The last two give the diagnostics quoted in the text: the linear CKA between
 the features before and after task 2, the backbone weight change, and task-1
 accuracy with the task-1 readout or a refit linear readout on the new features
-(printed as a table per budget and rule). The sweep resumes per task pair. The
-artifacts are large: about 0.1 GB of features per pair and 0.34 GB for each
-task-1 checkpoint.
+(printed as a table per budget and rule). Both need `--save-artifacts` and
+`--save-task1-ckpt`, as in the command above. The sweep resumes per task pair.
+Disk use: about 0.1 GB of saved features per pair and 0.34 GB per task-1
+checkpoint, so roughly 13 GB for the 30 pairs.
 
 **Fig. 16: five sequential tasks, end to end.** Same model and optimiser, 15
 epochs for each task after the first, budget 70%. The novelty score removes the
 top 50 principal directions stored for every earlier task. `--diagnostics`
-saves the features the test-loss panels are computed from.
+saves the features the test-loss panels are computed from, about 0.2 GB per
+sequence and 6 GB for the 30 sequences.
 
 ```bash
 python -u scripts_nonlinear/run_e2e_multitask.py --diagnostics \
@@ -491,6 +493,25 @@ python scripts_nonlinear/analyze_e2e_multitask_loss.py \
 python scripts_nonlinear/plot_e2e_multitask_figure.py --metric loss \
     --input results/nonlinear/e2e_multitask/e2e_multitask.csv
 ```
+
+**Seeds and bands.** Every run uses one seed (0) for the initialisation, the
+batch order and the random subset. Nothing is repeated over seeds: the bands
+and error bars in Figs. 14-16 are over the 30 task pairs or sequences.
+
+**Where figures are written.** Both plot scripts take `--output` with a file
+path (the extension sets the format); without it they write next to the input
+CSV. To inspect a figure before copying it to `figs_paper/`, write it to
+`figs_testing/`, which is not tracked:
+
+```bash
+python scripts_nonlinear/plot_cifar_mlp.py \
+    --input results/nonlinear/e2e/e2e_epoch_test_acc.csv --output figs_testing/fig15_e2e.png
+python scripts_nonlinear/plot_e2e_multitask_figure.py --metric loss \
+    --input results/nonlinear/e2e_multitask/e2e_multitask.csv --output figs_testing/fig16_e2e_multitask.png
+```
+
+`scripts_nonlinear/slurm_example.sh` is a one-GPU job script for the two
+end-to-end runs, with placeholders for the account, partition and environment.
 
 **Hardware and runtime of the end-to-end runs.** Both need a CUDA GPU. On
 CUDA the forward passes run under bfloat16 autocast, which is how the reported
