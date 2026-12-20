@@ -81,7 +81,8 @@ def main():
     p.add_argument("--budgets", nargs="+", type=float, default=[0.3, 0.5, 0.7])
     p.add_argument("--variant", choices=list(VARIANTS), default="norm",
                    help="raw: score_a/score_c; norm: feature-norm-normalized scores")
-    p.add_argument("--output", default=None)
+    p.add_argument("--output", default=None,
+                   help="file to write; default figs_paper/fig14_cifar_mlp or fig15_e2e, as pdf and png")
     args = p.parse_args()
 
     df = pd.read_csv(args.input)
@@ -91,49 +92,59 @@ def main():
     markevery = marker_every(n_epochs)
     tick_step = 10 if n_epochs >= 40 else 5 if n_epochs >= 15 else 1
 
-    plt.style.use("seaborn-v0_8-darkgrid")
-    plt.rcParams["font.family"] = pick_font()
-    fig, axes = plt.subplots(1, len(args.budgets), figsize=(5.3 * len(args.budgets), 4.2),
-                             constrained_layout=True)
-    axes = np.atleast_1d(axes)
-    n_pairs = 0
-    for k, (ax, budget) in enumerate(zip(axes, args.budgets)):
-        handles = []
-        for z, key in enumerate(ORDER):
-            for col, ls, task in (("test_acc_task1", "-", "Task 1"),
-                                  ("test_acc_task2", "--", "Task 2")):
-                out = curve(df, budget, methods[key], col)
-                if out is None:
-                    continue
-                x, m, s, n = out
-                n_pairs = max(n_pairs, n)
-                zorder = 3 + (len(ORDER) - z)
-                ax.fill_between(x, m - s, m + s, color=COLORS[key], alpha=0.22, lw=0,
-                                zorder=zorder - 0.5)
-                ax.plot(x, m, ls, color=COLORS[key], lw=1.8, marker="o",
-                        markersize=MARKER_SIZE,
-                        markevery=markevery, zorder=zorder)
-                # Legend entries show the line style only, as in the paper figure.
-                handles.append(Line2D([], [], color=COLORS[key], ls=ls, lw=1.8,
-                                      label=f"{task} ({LABELS[key]})"))
-        ax.axvline(e1 + 0.5, color="0.5", ls="--", lw=1.2, zorder=2)
-        ax.set_title(f"Budget={budget:.0%}", fontsize=17, pad=14)
-        ax.text(-0.09, 1.09, f"({'abcdef'[k]})", transform=ax.transAxes,
-                fontsize=17, fontweight="bold")
-        ax.set_xlabel("Global epoch", fontsize=12)
-        ax.set_ylabel("Test accuracy", fontsize=12)
-        ax.set_xlim(0.5, n_epochs + 0.5)
-        ax.xaxis.set_major_locator(MultipleLocator(tick_step))
-        ax.yaxis.set_major_locator(MultipleLocator(0.1))
-        ax.tick_params(labelsize=11)
-        ax.legend(handles=handles, loc="lower right", fontsize=10.5, frameon=True,
-                  facecolor="white", framealpha=0.9)
-
-    out = Path(args.output) if args.output else Path(args.input).with_name(
-        f"cifar_mlp_{args.variant}.png")
-    out.parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(out, dpi=200, bbox_inches="tight")
-    print(f"wrote {out} (n={n_pairs} task pairs per curve, variant={args.variant})")
+    if args.output:
+        outs = [Path(args.output)]
+    else:
+        # Fig. 14 for the MLP sweep, Fig. 15 for the end-to-end sweep.
+        stem = "fig14_cifar_mlp" if Path(args.input).name.startswith("mlp") else "fig15_e2e"
+        if args.variant != "norm":
+            stem += f"_{args.variant}"
+        fig_dir = Path(__file__).resolve().parents[1] / "figs_paper"
+        outs = [fig_dir / f"{stem}.png", fig_dir / f"{stem}.pdf"]
+    # The figure is drawn afresh for each file, so that every file is the same
+    # as when it is written on its own.
+    for out in outs:
+        plt.style.use("seaborn-v0_8-darkgrid")
+        plt.rcParams["font.family"] = pick_font()
+        fig, axes = plt.subplots(1, len(args.budgets), figsize=(5.3 * len(args.budgets), 4.2),
+                                 constrained_layout=True)
+        axes = np.atleast_1d(axes)
+        n_pairs = 0
+        for k, (ax, budget) in enumerate(zip(axes, args.budgets)):
+            handles = []
+            for z, key in enumerate(ORDER):
+                for col, ls, task in (("test_acc_task1", "-", "Task 1"),
+                                      ("test_acc_task2", "--", "Task 2")):
+                    res = curve(df, budget, methods[key], col)
+                    if res is None:
+                        continue
+                    x, m, s, n = res
+                    n_pairs = max(n_pairs, n)
+                    zorder = 3 + (len(ORDER) - z)
+                    ax.fill_between(x, m - s, m + s, color=COLORS[key], alpha=0.22, lw=0,
+                                    zorder=zorder - 0.5)
+                    ax.plot(x, m, ls, color=COLORS[key], lw=1.8, marker="o",
+                            markersize=MARKER_SIZE,
+                            markevery=markevery, zorder=zorder)
+                    # Legend entries show the line style only, as in the paper figure.
+                    handles.append(Line2D([], [], color=COLORS[key], ls=ls, lw=1.8,
+                                          label=f"{task} ({LABELS[key]})"))
+            ax.axvline(e1 + 0.5, color="0.5", ls="--", lw=1.2, zorder=2)
+            ax.set_title(f"Budget={budget:.0%}", fontsize=17, pad=14)
+            ax.text(-0.09, 1.09, f"({'abcdef'[k]})", transform=ax.transAxes,
+                    fontsize=17, fontweight="bold")
+            ax.set_xlabel("Global epoch", fontsize=12)
+            ax.set_ylabel("Test accuracy", fontsize=12)
+            ax.set_xlim(0.5, n_epochs + 0.5)
+            ax.xaxis.set_major_locator(MultipleLocator(tick_step))
+            ax.yaxis.set_major_locator(MultipleLocator(0.1))
+            ax.tick_params(labelsize=11)
+            ax.legend(handles=handles, loc="lower right", fontsize=10.5, frameon=True,
+                      facecolor="white", framealpha=0.9)
+        out.parent.mkdir(parents=True, exist_ok=True)
+        fig.savefig(out, dpi=200, bbox_inches="tight")
+        plt.close(fig)
+        print(f"wrote {out} (n={n_pairs} task pairs per curve, variant={args.variant})")
 
 
 if __name__ == "__main__":

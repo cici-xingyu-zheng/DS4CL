@@ -50,7 +50,8 @@ def main():
     p.add_argument("--variant", choices=list(VARIANTS), default="norm")
     p.add_argument("--metric", choices=["acc", "loss"], default="acc",
                    help="quantity in panels (a) and (b); 'loss' needs {stem}_loss.csv")
-    p.add_argument("--output", default=None)
+    p.add_argument("--output", default=None,
+                   help="file to write; default figs_paper/fig16_e2e_multitask, as pdf and png")
     args = p.parse_args()
 
     main_csvs = [Path(f) for f in args.input]
@@ -101,10 +102,20 @@ def main():
         fig.text(x_label, y_top + 0.012, tag, fontsize=TAG_SIZE, fontweight="bold",
                  ha="left", va="bottom")
 
-    out = Path(args.output) if args.output else main_csvs[0].with_name(
-        f"e2e_multitask_figure_{args.variant}{'_loss' if args.metric == 'loss' else ''}.png")
-    fig.savefig(out, dpi=300, bbox_inches="tight")
-    print(f"wrote {out} (n={n_seq} sequences, variant={args.variant}, metric={args.metric})")
+    if args.output:
+        outs = [Path(args.output)]
+    else:
+        stem = "fig16_e2e_multitask"
+        if args.metric != "loss":
+            stem += f"_{args.metric}"
+        if args.variant != "norm":
+            stem += f"_{args.variant}"
+        fig_dir = Path(__file__).resolve().parents[1] / "figs_paper"
+        outs = [fig_dir / f"{stem}.png", fig_dir / f"{stem}.pdf"]
+    for out in outs:
+        out.parent.mkdir(parents=True, exist_ok=True)
+        fig.savefig(out, dpi=300, bbox_inches="tight")
+        print(f"wrote {out} (n={n_seq} sequences, variant={args.variant}, metric={args.metric})")
 
 
 if __name__ == "__main__":
