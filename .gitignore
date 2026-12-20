@@ -8,3 +8,4 @@ __pycache__/
 *.pyc
 results/attribute/
 results/nonlinear/
+figs_testing/
