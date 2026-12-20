@@ -151,7 +151,7 @@ python scripts_theory/plot_small_Ny.py   # fig_supp_small_Ny_{a,b,c}
 
 # Fig. 8: five sequential tasks. Run before plotting: results/5tasks/ is not committed.
 python scripts_theory/run_5tasks.py                     # ~1 min; -> results/5tasks/ (17 MB)
-python scripts_theory/plot_5tasks_manuscript_lambda.py  # figs_all/5tasks_matched_2row_lam{750,50}
+python scripts_theory/plot_5tasks_manuscript_lambda.py figs_paper  # 5tasks_matched_2row_lam{750,50}
 ```
 
 - **Finite pool** (`fig_supp_finite_n_clean`): the matched-loss gap when the Task 2
@@ -242,16 +242,17 @@ outputs, so Step 3 can be run on a fresh clone without the feature cache.
 A bare `make_fig4.py` picks the median-$`\rho_a`$ pair for panel a; the paper's
 fig4a needs `--pair randpair_s2`.
 
-**Further figures.** These write to `figs_all/` only.
+**Further figures.** These write to `figs_all/`; `DS4CL_FIG_BOTH=1` also writes
+the committed copies in `figs_paper/`.
 
 ```bash
 # Fig. 10: estimated (rho_a, rho_b) of the 50 pairs, from the committed sweep
-python scripts_linear_cifar/plot_rho_density.py            # rho_density
+DS4CL_FIG_BOTH=1 python scripts_linear_cifar/plot_rho_density.py            # rho_density
 
 # Fig. 13: five-task sequences. Needs the feature cache; run in this order,
 # results/five_task_cifar/ is not committed.
 python scripts_linear_cifar/run_5task_cifar.py             # ~4 min; -> results/five_task_cifar/
-python scripts_linear_cifar/run_5task_cifar_x1scale.py     # ~1 min; 5tasks_cifar_matched_x1scale
+DS4CL_FIG_BOTH=1 python scripts_linear_cifar/run_5task_cifar_x1scale.py     # ~1 min; 5tasks_cifar_matched_x1scale
 ```
 
 The 50 sequences extend the 50 pairs with three more five-class tasks; their
