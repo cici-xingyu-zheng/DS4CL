@@ -7,5 +7,18 @@ figs_all/
 __pycache__/
 *.pyc
 results/attribute/
-results/nonlinear/
+# Nonlinear runs: only the summary CSVs and package lists of the end-to-end
+# runs and the CSV behind Fig. 14 are tracked; artifacts and checkpoints are not.
+results/nonlinear/*
+!results/nonlinear/e2e/
+!results/nonlinear/e2e_multitask/
+!results/nonlinear/mlp/
+results/nonlinear/e2e/*
+results/nonlinear/e2e_multitask/*
+results/nonlinear/mlp/*
+!results/nonlinear/e2e/*.csv
+!results/nonlinear/e2e/pip_freeze_*.txt
+!results/nonlinear/e2e_multitask/*.csv
+!results/nonlinear/e2e_multitask/pip_freeze_*.txt
+!results/nonlinear/mlp/mlp_sweep_epoch_test_acc.csv
 figs_testing/
