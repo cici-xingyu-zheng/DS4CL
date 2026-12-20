@@ -418,8 +418,10 @@ python scripts_linear_attribute/plot_estimator_calibration.py --figs noise --fig
 
 Everything for these figures lives in `scripts_nonlinear/`, which is
 self-contained: it has its own `src/` and does not import the top-level one.
-Commands run from the repo root; outputs go to `results/nonlinear/` (not
-tracked).
+Commands run from the repo root; outputs go to `results/nonlinear/`. The
+summary CSVs of the runs behind the three figures are tracked, so the plot and
+report commands below work from a fresh clone; saved features and checkpoints
+are not tracked.
 
 Setting: the two-task and five-task CIFAR-100 problems above (five classes per
 task, one shared 5-output head), trained by SGD on the mean squared error
@@ -445,16 +447,14 @@ learning rate 0.1, batch size 16, 30 + 30 epochs, budgets 30 / 50 / 70%.
 
 ```bash
 python scripts_nonlinear/run_nonlinear_random_sweep.py   # -> results/nonlinear/mlp/mlp_sweep*.csv
-for ext in pdf png; do
-  python scripts_nonlinear/plot_cifar_mlp.py \
-      --input results/nonlinear/mlp/mlp_sweep_epoch_test_acc.csv \
-      --output figs_paper/fig14_cifar_mlp.$ext
-done
+python scripts_nonlinear/plot_cifar_mlp.py \
+    --input results/nonlinear/mlp/mlp_sweep_epoch_test_acc.csv   # -> figs_paper/fig14_cifar_mlp
 ```
 
-The sweep appends to its CSVs: delete them before rerunning. It runs on CPU or
-a laptop GPU; with five selection rules it took 29 minutes on an Apple-silicon
-laptop, about 45 seconds per pair.
+The sweep appends to its CSVs: delete them before rerunning, including the
+tracked `mlp_sweep_epoch_test_acc.csv` (the only file of this run that is
+tracked, and the one the plot reads). It runs on CPU or a laptop GPU; with the
+three default selection rules it took 11 minutes on an Apple-silicon laptop.
 
 **Fig. 15: end-to-end ViT-B/16.** Trains the backbone with a linear head:
 SGD with momentum 0.9, batch size 32, learning rate $`10^{-3}`$ for the backbone
@@ -465,19 +465,22 @@ on first use), not the feature cache.
 ```bash
 python -u scripts_nonlinear/run_e2e_sweep.py --save-artifacts --save-task1-ckpt \
     --output results/nonlinear/e2e/e2e.csv
+python scripts_nonlinear/analyze_e2e_probe.py --input results/nonlinear/e2e/e2e.csv   # -> e2e_probe.csv
 python scripts_nonlinear/plot_cifar_mlp.py \
-    --input results/nonlinear/e2e/e2e_epoch_test_acc.csv      # accuracy against epoch
-python scripts_nonlinear/analyze_e2e_probe.py --input results/nonlinear/e2e/e2e.csv
+    --input results/nonlinear/e2e/e2e_epoch_test_acc.csv      # -> figs_paper/fig15_e2e
 python scripts_nonlinear/report_e2e_diagnostics.py --input results/nonlinear/e2e/e2e.csv
 ```
 
-The last two give the diagnostics quoted in the text: the linear CKA between
-the features before and after task 2, the backbone weight change, and task-1
-accuracy with the task-1 readout or a refit linear readout on the new features
-(printed as a table per budget and rule). Both need `--save-artifacts` and
-`--save-task1-ckpt`, as in the command above. The sweep resumes per task pair.
-Disk use: about 0.1 GB of saved features per pair and 0.34 GB per task-1
-checkpoint, so roughly 13 GB for the 30 pairs.
+The report prints the diagnostics quoted in the text, as a table per budget
+and rule: the linear CKA between the features before and after task 2, the
+backbone weight change, and task-1 accuracy with the task-1 readout or a refit
+linear readout on the new features. The readout-swap script
+(`analyze_e2e_probe.py`) needs the features and task-1 checkpoints saved by
+`--save-artifacts` and `--save-task1-ckpt`; the plot and the report need only
+the tracked CSVs. The sweep resumes per task pair, so with the tracked CSVs in
+place it finds every pair done: to rerun it, delete them or give another
+`--output`. Disk use: about 0.1 GB of saved features per pair and 0.34 GB per
+task-1 checkpoint, so roughly 13 GB for the 30 pairs.
 
 **Fig. 16: five sequential tasks, end to end.** Same model and optimiser, 15
 epochs for each task after the first, budget 70%. The novelty score removes the
@@ -489,25 +492,28 @@ sequence and 6 GB for the 30 sequences.
 python -u scripts_nonlinear/run_e2e_multitask.py --diagnostics \
     --output results/nonlinear/e2e_multitask/e2e_multitask.csv
 python scripts_nonlinear/analyze_e2e_multitask_loss.py \
-    --input results/nonlinear/e2e_multitask/e2e_multitask.csv
+    --input results/nonlinear/e2e_multitask/e2e_multitask.csv   # -> e2e_multitask_loss.csv
 python scripts_nonlinear/plot_e2e_multitask_figure.py --metric loss \
-    --input results/nonlinear/e2e_multitask/e2e_multitask.csv
+    --input results/nonlinear/e2e_multitask/e2e_multitask.csv   # -> figs_paper/fig16_e2e_multitask
 ```
+
+The loss recomputation (`analyze_e2e_multitask_loss.py`) needs the features
+saved by `--diagnostics`; the plot needs only the tracked CSVs. As for
+Fig. 15, the sweep resumes from an existing CSV, so delete the tracked ones or
+give another `--output` to rerun it.
 
 **Seeds and bands.** Every run uses one seed (0) for the initialisation, the
 batch order and the random subset. Nothing is repeated over seeds: the bands
 and error bars in Figs. 14-16 are over the 30 task pairs or sequences.
 
-**Where figures are written.** Both plot scripts take `--output` with a file
-path (the extension sets the format); without it they write next to the input
-CSV. To inspect a figure before copying it to `figs_paper/`, write it to
-`figs_testing/`, which is not tracked:
+**Where figures are written.** Both plot scripts write a pdf and a png to
+`figs_paper/` by default. `--output` takes a file path instead (the extension
+sets the format); to try something without touching the tracked panels, write
+to `figs_testing/`, which is not tracked:
 
 ```bash
 python scripts_nonlinear/plot_cifar_mlp.py \
     --input results/nonlinear/e2e/e2e_epoch_test_acc.csv --output figs_testing/fig15_e2e.png
-python scripts_nonlinear/plot_e2e_multitask_figure.py --metric loss \
-    --input results/nonlinear/e2e_multitask/e2e_multitask.csv --output figs_testing/fig16_e2e_multitask.png
 ```
 
 `scripts_nonlinear/slurm_example.sh` is a one-GPU job script for the two
@@ -516,12 +522,15 @@ end-to-end runs, with placeholders for the account, partition and environment.
 **Hardware and runtime of the end-to-end runs.** Both need a CUDA GPU. On
 CUDA the forward passes run under bfloat16 autocast, which is how the reported
 results were produced; on other devices the scripts fall back to full
-precision, which is only meant for checking that the code runs. The times
-below are those recorded when the experiments were first run on one A100 and
-were not re-measured for this release: about 8 minutes per task pair for
-Fig. 15 with five selection rules (4 hours for 30 pairs; the default here is
-three rules), and about 9 minutes per sequence for Fig. 16 (4.5 hours for 30
-sequences).
+precision, which is only meant for checking that the code runs. Both were
+rerun in full for this release on one A100, with diagnostics saved: Fig. 15
+(30 pairs, three selection rules) took 2 h 31 min and about 13 GB of disk,
+Fig. 16 (30 sequences) 4 h 31 min and about 6 GB. Those runs used Python 3.10
+with torch 2.6.0 (CUDA 12.4), torchvision 0.21.0, timm 1.0.25, numpy 2.1.2 and
+matplotlib 3.10.8, which differ from the versions pinned in
+`requirements.txt` (torch 2.10.0, torchvision 0.25.0, numpy 2.4.3). The full
+package lists are `results/nonlinear/e2e/pip_freeze_*.txt` and
+`results/nonlinear/e2e_multitask/pip_freeze_*.txt`.
 
 **What was re-verified in this release.**
 
@@ -533,9 +542,19 @@ sequences).
   0.867 / 0.799 for novelty, 0.789 / 0.748 / 0.723 for random and 0.730 / 0.686
   / 0.664 for residual; task-2 accuracy is 0.873 / 0.930 / 0.955, 0.953 / 0.958
   / 0.962 and 0.902 / 0.939 / 0.954.
-- Fig. 15 was only smoke-tested: one pair, one budget, one epoch per task, on a
-  laptop GPU without autocast. The full results were not reproduced.
-- Fig. 16 was not run.
-- `report_e2e_diagnostics.py` was written for this release and is unverified:
-  it has only been run on the one-pair smoke test, not checked against the
-  numbers in the paper.
+- Fig. 15 was rerun in full (30 pairs); `figs_paper/fig15_e2e` is that run.
+  Task-1 accuracy is 0.988 before task 2. Final task-1 accuracy at 30 / 50 /
+  70% is 0.956 / 0.954 / 0.925 for novelty, 0.854 / 0.853 / 0.848 for random
+  and 0.796 / 0.805 / 0.801 for residual; task-2 accuracy is 0.847 / 0.927 /
+  0.970, 0.982 / 0.983 / 0.986 and 0.897 / 0.968 / 0.981.
+- The output of `report_e2e_diagnostics.py` on that run matches the published
+  values: one minus CKA on task-1 test features at 30 / 50 / 70% is 0.031 /
+  0.037 / 0.043 for novelty, 0.053 / 0.052 / 0.055 for random and 0.068 / 0.068
+  / 0.071 for residual, and a linear readout refit on the new features recovers
+  task-1 accuracy of 0.986 to 0.989 under every rule.
+- Fig. 16 was rerun in full (30 sequences, budget 70%);
+  `figs_paper/fig16_e2e_multitask` is that run. After five tasks, task-1
+  accuracy is 0.723 for novelty, 0.638 for random and 0.601 for residual; the
+  accuracy averaged over the four earlier tasks is 0.795 / 0.741 / 0.701; the
+  test loss averaged over the four earlier tasks is 0.065 / 0.084 / 0.096; and
+  accuracy on the fifth task is 0.970 / 0.988 / 0.986.
