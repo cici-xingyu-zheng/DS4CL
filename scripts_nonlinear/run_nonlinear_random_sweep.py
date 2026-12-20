@@ -40,6 +40,7 @@ from src.evaluation import evaluate_continual_models
 # score_a / score_c remain available through --methods.
 DEFAULT_METHODS = ["random", "score_a_norm", "score_c_norm"]
 DEFAULT_BUDGETS = [0.3, 0.5, 0.7]
+PCA_SEED = 0   # seed set before the PCA of each pair
 
 CSV_COLUMNS: List[str] = [
     "pair_name", "task1", "task2", "rho_a",
@@ -250,6 +251,9 @@ def main() -> None:
         # Data for rho_a (feature-space overlap)
         X1_train, _, _ = get_task_data(train_feats, train_labels, pair.task1)
         X2_train, _, _ = get_task_data(train_feats, train_labels, pair.task2)
+        # sklearn's PCA uses a randomised solver at this size: seed it, so the
+        # novelty subspace of every pair (the first included) is reproducible.
+        set_seed(PCA_SEED)
         rho_a, _, V1_np, _ = estimate_rho_a(X1_train, X2_train, args.pca_rank)
         V1 = torch.from_numpy(V1_np).float()
 

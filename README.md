@@ -529,8 +529,8 @@ sequences).
   rank 50; `figs_paper/fig14_cifar_mlp` is that run. It differs from the figure
   in the first arXiv version, which plotted the unnormalised scores. Under
   both, task-1 accuracy orders novelty > random > residual at every budget.
-  With the normalised scores, final task-1 accuracy at 30 / 50 / 70% is 0.913 /
-  0.866 / 0.799 for novelty, 0.789 / 0.748 / 0.723 for random and 0.730 / 0.686
+  With the normalised scores, final task-1 accuracy at 30 / 50 / 70% is 0.914 /
+  0.867 / 0.799 for novelty, 0.789 / 0.748 / 0.723 for random and 0.730 / 0.686
   / 0.664 for residual; task-2 accuracy is 0.873 / 0.930 / 0.955, 0.953 / 0.958
   / 0.962 and 0.902 / 0.939 / 0.954.
 - Fig. 15 was only smoke-tested: one pair, one budget, one epoch per task, on a
