@@ -413,3 +413,108 @@ python scripts_linear_attribute/plot_estimator_calibration.py --figs noise --fig
     --input results/attribute/estimator_calibration_cifar_k20_ns10-50.csv
 #   -> estimator_calibration_cifar_k20_ns10-50_noise.pdf
 ```
+
+### Nonlinear CIFAR-100 experiments (Figures 14, 15, 16)
+
+Everything for these figures lives in `scripts_nonlinear/`, which is
+self-contained: it has its own `src/` and does not import the top-level one.
+Commands run from the repo root; outputs go to `results/nonlinear/` (not
+tracked).
+
+Setting: the two-task and five-task CIFAR-100 problems above (five classes per
+task, one shared 5-output head), trained by SGD on the mean squared error
+between the softmax output and the one-hot target, with hard top-$`k`$ selection
+of the incoming task's samples. The task pairs are the first 30 of the 50 pairs
+above and are read from `scripts_nonlinear/tasks/task_pairs.json`; the 30
+five-task sequences extend them with three more tasks and are read from
+`tasks/task_sequences.json`.
+
+Scores are computed from the model trained on the earlier tasks and held fixed
+while the next task is trained. By default they are the normalised scores of
+the Scores section: the residual is $`\Vert \mathrm{softmax}(f(x)) - y\Vert^2 / \Vert\phi(x)\Vert^2`$
+and the novelty is $`\Vert P_\perp\phi(x)\Vert^2 / \Vert\phi(x)\Vert^2`$, with
+$`P_\perp`$ removing the top $`k = 50`$ principal directions of the earlier
+task's features (not $`k = 20`$ as in the linear experiments). The method names
+are `score_a_norm` and `score_c_norm`; the unnormalised `score_a` and
+`score_c` can be requested with `--methods`, and plotted with `--variant raw`.
+
+**Fig. 14: two-layer MLP on frozen features.** Needs only the feature cache of
+the CIFAR-100 section (`cache/dino_features.pt`). The defaults are the paper's
+settings: 30 pairs, a 256-unit ReLU hidden layer, SGD without momentum,
+learning rate 0.1, batch size 16, 30 + 30 epochs, budgets 30 / 50 / 70%.
+
+```bash
+python scripts_nonlinear/run_nonlinear_random_sweep.py   # -> results/nonlinear/mlp/mlp_sweep*.csv
+for ext in pdf png; do
+  python scripts_nonlinear/plot_cifar_mlp.py \
+      --input results/nonlinear/mlp/mlp_sweep_epoch_test_acc.csv \
+      --output figs_paper/fig14_cifar_mlp.$ext
+done
+```
+
+The sweep appends to its CSVs: delete them before rerunning. It runs on CPU or
+a laptop GPU; with five selection rules it took 29 minutes on an Apple-silicon
+laptop, about 45 seconds per pair.
+
+**Fig. 15: end-to-end ViT-B/16.** Trains the backbone with a linear head:
+SGD with momentum 0.9, batch size 32, learning rate $`10^{-3}`$ for the backbone
+and $`10^{-2}`$ for the head, 5 epochs on task 1 and 15 on task 2, the same 30
+pairs and budgets. It reads the raw CIFAR-100 images from `data/` (downloaded
+on first use), not the feature cache.
+
+```bash
+python -u scripts_nonlinear/run_e2e_sweep.py --save-artifacts --save-task1-ckpt \
+    --output results/nonlinear/e2e/e2e.csv
+python scripts_nonlinear/plot_cifar_mlp.py \
+    --input results/nonlinear/e2e/e2e_epoch_test_acc.csv      # accuracy against epoch
+python scripts_nonlinear/analyze_e2e_probe.py --input results/nonlinear/e2e/e2e.csv
+python scripts_nonlinear/report_e2e_diagnostics.py --input results/nonlinear/e2e/e2e.csv
+```
+
+The last two give the diagnostics quoted in the text: the linear CKA between
+the features before and after task 2, the backbone weight change, and task-1
+accuracy with the task-1 readout or a refit linear readout on the new features
+(printed as a table per budget and rule). The sweep resumes per task pair. The
+artifacts are large: about 0.1 GB of features per pair and 0.34 GB for each
+task-1 checkpoint.
+
+**Fig. 16: five sequential tasks, end to end.** Same model and optimiser, 15
+epochs for each task after the first, budget 70%. The novelty score removes the
+top 50 principal directions stored for every earlier task. `--diagnostics`
+saves the features the test-loss panels are computed from.
+
+```bash
+python -u scripts_nonlinear/run_e2e_multitask.py --diagnostics \
+    --output results/nonlinear/e2e_multitask/e2e_multitask.csv
+python scripts_nonlinear/analyze_e2e_multitask_loss.py \
+    --input results/nonlinear/e2e_multitask/e2e_multitask.csv
+python scripts_nonlinear/plot_e2e_multitask_figure.py --metric loss \
+    --input results/nonlinear/e2e_multitask/e2e_multitask.csv
+```
+
+**Hardware and runtime of the end-to-end runs.** Both need a CUDA GPU. On
+CUDA the forward passes run under bfloat16 autocast, which is how the reported
+results were produced; on other devices the scripts fall back to full
+precision, which is only meant for checking that the code runs. The times
+below are those recorded when the experiments were first run on one A100 and
+were not re-measured for this release: about 8 minutes per task pair for
+Fig. 15 with five selection rules (4 hours for 30 pairs; the default here is
+three rules), and about 9 minutes per sequence for Fig. 16 (4.5 hours for 30
+sequences).
+
+**What was re-verified in this release.**
+
+- Fig. 14 was rerun in full (30 pairs) with the normalised scores and novelty
+  rank 50; `figs_paper/fig14_cifar_mlp` is that run. It differs from the figure
+  in the first arXiv version, which plotted the unnormalised scores. Under
+  both, task-1 accuracy orders novelty > random > residual at every budget.
+  With the normalised scores, final task-1 accuracy at 30 / 50 / 70% is 0.913 /
+  0.866 / 0.799 for novelty, 0.789 / 0.748 / 0.723 for random and 0.730 / 0.686
+  / 0.664 for residual; task-2 accuracy is 0.873 / 0.930 / 0.955, 0.953 / 0.958
+  / 0.962 and 0.902 / 0.939 / 0.954.
+- Fig. 15 was only smoke-tested: one pair, one budget, one epoch per task, on a
+  laptop GPU without autocast. The full results were not reproduced.
+- Fig. 16 was not run.
+- `report_e2e_diagnostics.py` was written for this release and is unverified:
+  it has only been run on the one-pair smoke test, not checked against the
+  numbers in the paper.
