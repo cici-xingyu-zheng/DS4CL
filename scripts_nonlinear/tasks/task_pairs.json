@@ -1,0 +1,512 @@
+[
+ {
+  "name": "randpair_s0",
+  "task1": [
+   "crab",
+   "telephone",
+   "baby",
+   "otter",
+   "skunk"
+  ],
+  "task2": [
+   "turtle",
+   "can",
+   "shark",
+   "orchid",
+   "whale"
+  ]
+ },
+ {
+  "name": "randpair_s1",
+  "task1": [
+   "caterpillar",
+   "dinosaur",
+   "possum",
+   "tulip",
+   "seal"
+  ],
+  "task2": [
+   "television",
+   "bed",
+   "camel",
+   "bridge",
+   "castle"
+  ]
+ },
+ {
+  "name": "randpair_s2",
+  "task1": [
+   "leopard",
+   "willow_tree",
+   "pickup_truck",
+   "butterfly",
+   "seal"
+  ],
+  "task2": [
+   "beaver",
+   "maple_tree",
+   "possum",
+   "pear",
+   "porcupine"
+  ]
+ },
+ {
+  "name": "randpair_s3",
+  "task1": [
+   "orchid",
+   "table",
+   "forest",
+   "orange",
+   "baby"
+  ],
+  "task2": [
+   "mountain",
+   "motorcycle",
+   "sunflower",
+   "lawn_mower",
+   "raccoon"
+  ]
+ },
+ {
+  "name": "randpair_s4",
+  "task1": [
+   "tractor",
+   "palm_tree",
+   "house",
+   "man",
+   "baby"
+  ],
+  "task2": [
+   "train",
+   "bus",
+   "camel",
+   "pickup_truck",
+   "ray"
+  ]
+ },
+ {
+  "name": "randpair_s5",
+  "task1": [
+   "turtle",
+   "mountain",
+   "road",
+   "cloud",
+   "bottle"
+  ],
+  "task2": [
+   "ray",
+   "seal",
+   "sunflower",
+   "tulip",
+   "tank"
+  ]
+ },
+ {
+  "name": "randpair_s6",
+  "task1": [
+   "turtle",
+   "clock",
+   "bee",
+   "cup",
+   "squirrel"
+  ],
+  "task2": [
+   "wardrobe",
+   "keyboard",
+   "boy",
+   "shark",
+   "baby"
+  ]
+ },
+ {
+  "name": "randpair_s7",
+  "task1": [
+   "woman",
+   "bear",
+   "beetle",
+   "spider",
+   "possum"
+  ],
+  "task2": [
+   "lamp",
+   "clock",
+   "crocodile",
+   "oak_tree",
+   "maple_tree"
+  ]
+ },
+ {
+  "name": "randpair_s8",
+  "task1": [
+   "baby",
+   "camel",
+   "seal",
+   "chimpanzee",
+   "tractor"
+  ],
+  "task2": [
+   "trout",
+   "lawn_mower",
+   "lobster",
+   "mushroom",
+   "tiger"
+  ]
+ },
+ {
+  "name": "randpair_s9",
+  "task1": [
+   "willow_tree",
+   "snail",
+   "woman",
+   "orange",
+   "flatfish"
+  ],
+  "task2": [
+   "caterpillar",
+   "possum",
+   "sunflower",
+   "elephant",
+   "plate"
+  ]
+ },
+ {
+  "name": "randpair_s10",
+  "task1": [
+   "streetcar",
+   "mouse",
+   "trout",
+   "palm_tree",
+   "skunk"
+  ],
+  "task2": [
+   "castle",
+   "lamp",
+   "tank",
+   "sea",
+   "girl"
+  ]
+ },
+ {
+  "name": "randpair_s11",
+  "task1": [
+   "rocket",
+   "poppy",
+   "table",
+   "woman",
+   "cattle"
+  ],
+  "task2": [
+   "aquarium_fish",
+   "bridge",
+   "couch",
+   "pine_tree",
+   "pickup_truck"
+  ]
+ },
+ {
+  "name": "randpair_s12",
+  "task1": [
+   "caterpillar",
+   "camel",
+   "poppy",
+   "shark",
+   "bicycle"
+  ],
+  "task2": [
+   "couch",
+   "boy",
+   "oak_tree",
+   "lion",
+   "bee"
+  ]
+ },
+ {
+  "name": "randpair_s13",
+  "task1": [
+   "spider",
+   "porcupine",
+   "snail",
+   "pine_tree",
+   "elephant"
+  ],
+  "task2": [
+   "plate",
+   "butterfly",
+   "bee",
+   "motorcycle",
+   "lawn_mower"
+  ]
+ },
+ {
+  "name": "randpair_s14",
+  "task1": [
+   "man",
+   "seal",
+   "woman",
+   "lamp",
+   "lion"
+  ],
+  "task2": [
+   "possum",
+   "caterpillar",
+   "bus",
+   "keyboard",
+   "boy"
+  ]
+ },
+ {
+  "name": "randpair_s15",
+  "task1": [
+   "trout",
+   "lizard",
+   "turtle",
+   "possum",
+   "bottle"
+  ],
+  "task2": [
+   "tractor",
+   "pine_tree",
+   "fox",
+   "willow_tree",
+   "cup"
+  ]
+ },
+ {
+  "name": "randpair_s16",
+  "task1": [
+   "tulip",
+   "house",
+   "sweet_pepper",
+   "apple",
+   "cup"
+  ],
+  "task2": [
+   "whale",
+   "mushroom",
+   "lizard",
+   "chimpanzee",
+   "dolphin"
+  ]
+ },
+ {
+  "name": "randpair_s17",
+  "task1": [
+   "dolphin",
+   "bottle",
+   "camel",
+   "shrew",
+   "skunk"
+  ],
+  "task2": [
+   "kangaroo",
+   "chair",
+   "lawn_mower",
+   "tank",
+   "clock"
+  ]
+ },
+ {
+  "name": "randpair_s18",
+  "task1": [
+   "raccoon",
+   "spider",
+   "snake",
+   "shark",
+   "seal"
+  ],
+  "task2": [
+   "bicycle",
+   "beaver",
+   "dinosaur",
+   "sunflower",
+   "skyscraper"
+  ]
+ },
+ {
+  "name": "randpair_s19",
+  "task1": [
+   "man",
+   "train",
+   "turtle",
+   "tulip",
+   "willow_tree"
+  ],
+  "task2": [
+   "trout",
+   "tiger",
+   "wardrobe",
+   "poppy",
+   "motorcycle"
+  ]
+ },
+ {
+  "name": "randpair_s20",
+  "task1": [
+   "raccoon",
+   "train",
+   "willow_tree",
+   "butterfly",
+   "mushroom"
+  ],
+  "task2": [
+   "bridge",
+   "cattle",
+   "sea",
+   "shrew",
+   "rocket"
+  ]
+ },
+ {
+  "name": "randpair_s21",
+  "task1": [
+   "keyboard",
+   "chimpanzee",
+   "plain",
+   "sweet_pepper",
+   "spider"
+  ],
+  "task2": [
+   "skyscraper",
+   "cattle",
+   "orange",
+   "sea",
+   "couch"
+  ]
+ },
+ {
+  "name": "randpair_s22",
+  "task1": [
+   "lobster",
+   "worm",
+   "chimpanzee",
+   "skyscraper",
+   "baby"
+  ],
+  "task2": [
+   "mushroom",
+   "raccoon",
+   "butterfly",
+   "squirrel",
+   "wolf"
+  ]
+ },
+ {
+  "name": "randpair_s23",
+  "task1": [
+   "beetle",
+   "shark",
+   "train",
+   "raccoon",
+   "crab"
+  ],
+  "task2": [
+   "skunk",
+   "couch",
+   "cockroach",
+   "cup",
+   "girl"
+  ]
+ },
+ {
+  "name": "randpair_s24",
+  "task1": [
+   "worm",
+   "beetle",
+   "raccoon",
+   "bed",
+   "cockroach"
+  ],
+  "task2": [
+   "skyscraper",
+   "tiger",
+   "television",
+   "possum",
+   "lizard"
+  ]
+ },
+ {
+  "name": "randpair_s25",
+  "task1": [
+   "baby",
+   "rose",
+   "cup",
+   "sunflower",
+   "tulip"
+  ],
+  "task2": [
+   "cattle",
+   "apple",
+   "sweet_pepper",
+   "bridge",
+   "keyboard"
+  ]
+ },
+ {
+  "name": "randpair_s26",
+  "task1": [
+   "telephone",
+   "table",
+   "woman",
+   "girl",
+   "porcupine"
+  ],
+  "task2": [
+   "motorcycle",
+   "chimpanzee",
+   "wolf",
+   "keyboard",
+   "streetcar"
+  ]
+ },
+ {
+  "name": "randpair_s27",
+  "task1": [
+   "wolf",
+   "can",
+   "train",
+   "worm",
+   "kangaroo"
+  ],
+  "task2": [
+   "porcupine",
+   "couch",
+   "orchid",
+   "palm_tree",
+   "spider"
+  ]
+ },
+ {
+  "name": "randpair_s28",
+  "task1": [
+   "lizard",
+   "beetle",
+   "wolf",
+   "lawn_mower",
+   "bicycle"
+  ],
+  "task2": [
+   "shrew",
+   "rabbit",
+   "rose",
+   "rocket",
+   "tiger"
+  ]
+ },
+ {
+  "name": "randpair_s29",
+  "task1": [
+   "bottle",
+   "television",
+   "shrew",
+   "possum",
+   "tiger"
+  ],
+  "task2": [
+   "plate",
+   "keyboard",
+   "pine_tree",
+   "lawn_mower",
+   "ray"
+  ]
+ }
+]

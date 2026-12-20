@@ -7,3 +7,4 @@ figs_all/
 __pycache__/
 *.pyc
 results/attribute/
+results/nonlinear/
