@@ -20,7 +20,7 @@ of results/reweight/lambda_sweep.csv.
 Outputs (the X2-based results are only read, never written):
     results/five_task_cifar_x1scale/matched.csv, unif_ref.npz, settings_u.csv,
         summary.csv
-    figs_all/5tasks_cifar_matched_x1scale.{pdf,png}
+    fig13_five_task_cifar.{pdf,png} in figs_paper/ and figs_all/  (Fig. 13)
 
 Usage (repo root):  python scripts_linear_cifar/run_5task_cifar_x1scale.py      (~1-2 min)
 """
@@ -224,7 +224,7 @@ def figure(S1, S2):
         h, l = axs[0, 0].get_legend_handles_labels()
         fig.legend(h, l, loc="upper center", ncol=2, frameon=False, bbox_to_anchor=(0.5, 0.95),
                    fontsize=9, handlelength=2.2, columnspacing=1.4)
-        save_both(fig, "5tasks_cifar_matched_x1scale")
+        save_both(fig, "fig13_five_task_cifar")
 
 
 def main():

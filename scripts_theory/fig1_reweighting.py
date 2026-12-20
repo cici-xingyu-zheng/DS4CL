@@ -2,9 +2,9 @@
 Figure 1 (reweighting): what reweighting and hard selection do to the latent
 population.
 
-Output: fig1b_1d -> figs_paper/ (final panel) and figs_all/
+Output: fig1d_sampling_schemes -> figs_paper/ (final panel) and figs_all/
 
-  fig1b_1d : 1D latent, score sigma(s) = s^2.
+  fig1d_sampling_schemes : 1D latent, score sigma(s) = s^2.
              top: hard cutoff (keep top 20%); bottom: score-proportional
              reweighting q(s) = s^2 phi(s); variance inflation annotated.
 
@@ -37,7 +37,7 @@ mpl.rcParams.update({
     "font.sans-serif": ["Helvetica", "Arial", "DejaVu Sans"],
     "mathtext.fontset": "dejavusans",
 })
-# fig1b_1d roles. Both are Okabe-Ito, so the pair stays colourblind-safe.
+# fig1d_sampling_schemes roles. Both are Okabe-Ito, so the pair stays colourblind-safe.
 C_HARD = "#0072B2"                     # hard cutoff: blue
 C_REW = "#009E73"                      # reweighting: bluish green
 
@@ -150,5 +150,5 @@ if __name__ == "__main__":
     import sys
     outdir = sys.argv[1] if len(sys.argv) > 1 else None
     print("computing 1d densities...")
-    save(plot_1d(compute_1d()), "fig1b_1d", outdir)
+    save(plot_1d(compute_1d()), "fig1d_sampling_schemes", outdir)
     print("done")

@@ -1,5 +1,7 @@
 """
-Figure 2 (model): theory panels, written separately as fig2a ... fig2f.
+Figure 2 (model): theory panels, written separately, one file per panel
+(fig2a_uniform_tradeoff, fig2b_agreement, fig2c_conflict, fig2d_retention_gap,
+fig2e_novelty_plane, fig2f_residual_plane).
 
 a : uniform trade-off curves, eta_s sweep (viridis).          theory only
 b : selection curves, task-agreement regime.                  theory + simulation
@@ -11,8 +13,8 @@ f : task plane, residual specific-block preference.           theory only
 Simulation = full pipeline on realized maps (open circles, mean +/- sem over
 seeds; all sampling rules share maps and latent pool within a seed).
 
-The paper panels are the annotation-free versions (fig2a_clean ...). Pass
---annotated to also write the versions with on-figure annotations (fig2a ...).
+The paper panels carry no on-figure annotations. Pass --annotated to also
+write the versions with annotations (same names with an _annotated suffix).
 
 Layout of this file:
     1. MODEL          closed-form theory (no plotting, no sampling)
@@ -79,7 +81,7 @@ RB_AGREE, RB_CONF = 0.7, 0.1
 N_SEED = 32
 FIGSIZE = (3.4, 3.1)
 ANNOT = True     # on-figure annotations (lambda limits, G arrow, region labels)
-SUF = ""        # filename suffix ("_clean" for the annotation-free version)
+SUF = ""        # filename suffix ("_annotated" for the annotated version)
 
 def eta_s(ra, rb):
     return 1.0 - 2.0 * ra * rb + ra ** 2
@@ -212,7 +214,7 @@ def panel_a(outdir):
     ax.set_ylabel(r"task-1 loss  $\mathcal{L}_1$")
     ax.legend(frameon=False, loc="upper right", handlelength=1.4,
               title=rf"Uniform sampling, $\rho_a={RA}$", title_fontsize=9)
-    save(fig, "fig2a", outdir)
+    save(fig, "fig2a_uniform_tradeoff", outdir)
 
 def _selection_panel(sim, rb, outdir, name, show_legend):
     fig, ax = plt.subplots(figsize=(3.4, 3.4))
@@ -319,7 +321,7 @@ def panel_d(sim_agree, sim_conf, outdir):
            plt.Line2D([], [], color="k", marker="o", mfc="white", lw=0, ms=3.2,
                       label="simulation")]
     ax.legend(handles=hnd, frameon=False, loc="upper right", handlelength=1.5)
-    save(fig, "fig2d", outdir)
+    save(fig, "fig2d_retention_gap", outdir)
 def theory_gap_grid(score, RAg, RBg, u=1/3, Ns=NS, alpha=ALPHA):
     """Exact matched-L2 gap G on a (rho_a, rho_b) grid, at the budget u maximizing it."""
     eta = 1 - 2 * RAg * RBg + RAg ** 2
@@ -378,18 +380,18 @@ if __name__ == "__main__":
     import sys
     args = [a for a in sys.argv[1:] if a != "--annotated"]
     outdir = args[0] if args else None
-    variants = ((False, "_clean"),) + (((True, ""),) if "--annotated" in sys.argv else ())
+    variants = ((False, ""),) + (((True, "_annotated"),) if "--annotated" in sys.argv else ())
     print("simulating agreement...")
     sim_agree = run_seeds(RA, RB_AGREE)
     print("simulating conflict...")
     sim_conf = run_seeds(RA, RB_CONF)
     for annot, suf in variants:
         ANNOT, SUF = annot, suf       # module globals read by the panel functions
-        print(f"rendering panels ({'annotated' if annot else 'clean'})...")
+        print(f"rendering panels ({'annotated' if annot else 'paper'})...")
         panel_a(outdir)
-        _selection_panel(sim_agree, RB_AGREE, outdir, "fig2b", True)
-        _selection_panel(sim_conf, RB_CONF, outdir, "fig2c", False)
+        _selection_panel(sim_agree, RB_AGREE, outdir, "fig2b_agreement", True)
+        _selection_panel(sim_conf, RB_CONF, outdir, "fig2c_conflict", False)
         panel_d(sim_agree, sim_conf, outdir)
-        panel_plane("nov", outdir, "fig2e")
-        panel_plane("res", outdir, "fig2f")
+        panel_plane("nov", outdir, "fig2e_novelty_plane")
+        panel_plane("res", outdir, "fig2f_residual_plane")
     print("done")

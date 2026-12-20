@@ -3,12 +3,12 @@
 Figures for the small-N_y residual check (scripts_theory/run_small_Ny.py).
 
   figs_paper/ + figs_all/
-    fig_supp_small_Ny_a   mean residual gap G vs N_y / N_s, conflict and
+    fig7a_residual_gap      mean residual gap G vs N_y / N_s, conflict and
                           agreement pairs, 95% CI (1.96 SEM over draws);
                           dashed = block-mean approximation, Eq. (25)
-    fig_supp_small_Ny_b   per-draw sign accuracy vs N_y / N_s (N_y = 1 left
+    fig7b_sign_accuracy     per-draw sign accuracy vs N_y / N_s (N_y = 1 left
                           out: G = 0 identically, sign undefined)
-    fig_supp_small_Ny_c   mean G over the (rho_a, rho_b) plane for
+    fig7c_similarity_plane  mean G over the (rho_a, rho_b) plane for
                           N_y in {1, 2, 5, 20, 200}; dashed = rho_b = rho_a / 2
 
 Reads results/small_Ny.json, so styling can be changed without rerunning.
@@ -46,7 +46,6 @@ FIGS_ALL = os.path.join(_REPO, "figs_all")
 JSON = os.path.join(_REPO, "results", "small_Ny.json")
 
 COLOR = {"conflict": "#7f2704", "agreement": "#fd8d3c"}   # fig3 residual shades
-STEM = "fig_supp_small_Ny"
 
 
 def save(fig, name, outdir=None):
@@ -82,7 +81,7 @@ def panel_a(res, outdir):
     ax.set_xlabel(r"$N_y/N_s$")
     ax.set_ylabel(r"residual retention gap $G\times10^{3}$")
     ax.set_title(r"Mean gap at matched task-2 loss ($p_s=2/3$)")
-    save(fig, f"{STEM}_a", outdir)
+    save(fig, "fig7a_residual_gap", outdir)
 
 
 def panel_b(res, outdir):
@@ -100,7 +99,7 @@ def panel_b(res, outdir):
     ax.set_ylabel("fraction of draws with predicted sign")
     ax.set_title("Per-draw sign reliability")
     ax.legend(loc="center right", frameon=False, fontsize=9.5)   # the one legend for a and b
-    save(fig, f"{STEM}_b", outdir)
+    save(fig, "fig7b_sign_accuracy", outdir)
 
 
 def panel_c(res, outdir):
@@ -133,7 +132,7 @@ def panel_c(res, outdir):
     fig.subplots_adjust(wspace=0.15, right=0.9)
     cb = fig.colorbar(im, cax=cax)
     cb.set_label(r"mean $G\times10^{3}$ (uniform $-$ residual $\mathcal{L}_1$)", fontsize=8)
-    save(fig, f"{STEM}_c", outdir)
+    save(fig, "fig7c_similarity_plane", outdir)
 
 
 def main():

@@ -2,7 +2,9 @@
 """
 Figure 5 and supplements: plotting only, from the CSVs run_new_fig5.py wrote.
 
-Reads results/attribute/, writes figs_all/fig5_*.pdf (--figdir figs_paper for the paper copies). No solving here,
+Reads results/attribute/. --panel {5b,5c,17,18a,18b} draws that paper panel with the
+paper's settings and writes it to figs_paper/ under its figure name (PANELS below).
+Without --panel the output goes to figs_all/attribute_*.pdf, named from the options. No solving here,
 so the plots can be re-cut without touching the runs.
 
 What it draws, per dataset (CUB-200 and AwA2):
@@ -22,7 +24,7 @@ bias is printed from the control arm (residual-permuted for reweighting, random-
 for selection).
 
 Usage:
-    python scripts_linear_attribute/plot_new_fig5.py
+    python scripts_linear_attribute/plot_new_fig5.py --panel 5b
     python scripts_linear_attribute/plot_new_fig5.py --cub-bins 10 --only cub
 """
 import argparse
@@ -257,10 +259,36 @@ def supp_single(d, col, rule, rlab, nb, min_count, band, ref, out, scale_min=Non
     savefig_pdf(fig, out)
 
 
+# Paper panels: output name in figs_paper/ and the options that select the data.
+# PANEL_COMMON is the protocol shared by all of them (G_rel, mean over
+# u in [0.4, 0.6], rho_b / sqrt(0.5), cells under 5 pairs left blank).
+PANEL_COMMON = ["--gap", "grel", "--mean-u-lo", "0.4", "--rho-b-alpha", "0.5",
+                "--draw-min-count", "5", "--min-count", "5"]
+PANELS = {
+    "5b": ("fig5b_cub_reweight",
+           ["--only", "cub", "--parts", "reweight", "--csv-tag", "cub", "_k8", "--cub-bins", "6"]),
+    "5c": ("fig5c_awa2_reweight",
+           ["--only", "awa2", "--parts", "reweight", "--csv-tag", "awa2", "_k8",
+            "--subsample", "awa2", "3000", "--coords", "awa2", "sweep"]),
+    "17": ("fig17_awa2_hardsel",
+           ["--only", "awa2", "--parts", "hardsel", "--csv-tag", "awa2", "_k8",
+            "--subsample", "awa2", "3000", "--coords", "awa2", "sweep", "--budget-only-title"]),
+    "18a": ("fig18a_cub_15_outputs",
+            ["--only", "cub", "--parts", "reweight", "--csv-tag", "cub", "_k15", "--cub-bins", "6"]),
+    "18b": ("fig18b_awa2_85_outputs",
+            ["--only", "awa2", "--parts", "reweight", "--csv-tag", "awa2", "_k85",
+             "--coords", "awa2", "sweep"]),
+}
+
+
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--results", default="results/attribute")
-    p.add_argument("--figdir", default="figs_all")
+    p.add_argument("--panel", choices=list(PANELS), default=None,
+                   help="draw this paper panel with the paper's settings and write it to "
+                        "figs_paper/ under its figure name; later options override the preset")
+    p.add_argument("--figdir", default=None,
+                   help="default figs_paper with --panel, figs_all otherwise")
     p.add_argument("--only", nargs="+", choices=["cub", "awa2"], default=["cub", "awa2"])
     p.add_argument("--cub-bins", type=int, default=10)
     p.add_argument("--awa2-bins", type=int, default=6)
@@ -274,12 +302,12 @@ def main():
     p.add_argument("--supp", action="store_true",
                    help="emit one stand-alone single-rule figure per panel instead of the "
                         "multi-panel layout: vertical colourbar on the right, black title, "
-                        "named fig5_supp_*")
+                        "named attribute_supp_*")
     p.add_argument("--hardsel-supp-scalars", nargs="+", choices=["max_win", "mean"],
                    default=["mean"], help="per-pair summaries drawn as stand-alone "
                    "hard-selection panels under --supp (the mean uses --mean-u-lo)")
     p.add_argument("--max-win", action="store_true",
-                   help="also write the MAX-inside-the-window figures (fig5_*_max_win*). "
+                   help="also write the MAX-inside-the-window figures (attribute_*_max_win*). "
                         "Off by default: only the window-mean figures are written")
     p.add_argument("--no-budget-title", action="store_true",
                    help="drop the ', budget b' part of the stand-alone hard-selection titles "
@@ -328,6 +356,20 @@ def main():
                         "_rbalpha<alpha> filename suffix")
     p.add_argument("--band", nargs="+", type=float, default=[0.06, 0.18])
     a = p.parse_args()
+    panel_name = None
+    if a.panel:
+        # the preset first, then the command line, so explicit options win
+        panel_name, preset = PANELS[a.panel]
+        a = p.parse_args(preset + PANEL_COMMON + sys.argv[1:])
+        if a.supp or a.max_win:
+            p.error("--panel writes one file; it cannot be combined with --supp or --max-win")
+    if a.figdir is None:
+        a.figdir = "figs_paper" if panel_name else "figs_all"
+
+    def main_out(default_name):
+        """Path of a main figure: the paper name with --panel, else named from the options."""
+        return os.path.join(a.figdir, f"{panel_name}.pdf" if panel_name else default_name)
+
     global ROUTE, GAP, RHO_B_ALPHA
     ROUTE, GAP, RHO_B_ALPHA = a.route, a.gap, a.rho_b_alpha
     if GAP != "retgap":
@@ -376,14 +418,14 @@ def main():
                     for rule, rlab in RULES:
                         supp_single(d, sc, rule, rlab, nb, a.draw_min_count, band, "uniform",
                                     os.path.join(a.figdir,
-                                                 f"fig5_supp_{key}_reweight_{sc}"
+                                                 f"attribute_supp_{key}_reweight_{sc}"
                                                  f"_{rlab.lower()}{sfx}{a.suffix}.pdf"),
                                     scale_min=(a.draw_min_count if a.scale_all_cells else a.min_count))
                     continue
                 panel_fig(d, [(d, sc, SCALAR_LAB[sc])], nb, a.draw_min_count, band,
                           f"{lab}: reweighting at matched $\\epsilon_2$, $\\beta$=1 "
                           f"({SCALAR_LAB[sc]} over u$\\in$[{lo:g},{a.u_hi:g}])",
-                          os.path.join(a.figdir, f"fig5_{key}_reweight_{sc}{sfx}{a.suffix}.pdf"), "uniform",
+                          main_out(f"attribute_{key}_reweight_{sc}{sfx}{a.suffix}.pdf"), "uniform",
                           scale_min=(a.draw_min_count if a.scale_all_cells else a.min_count))
 
         hs = os.path.join(a.results, cfg["hardsel"])
@@ -415,7 +457,7 @@ def main():
                     supp_single(d[np.isclose(d.budget, b)], sc, rule, rlab, nb,
                                 a.draw_min_count, band, "random",
                                 os.path.join(a.figdir,
-                                             f"fig5_supp_{key}_hardsel_b{int(round(b*100)):02d}"
+                                             f"attribute_supp_{key}_hardsel_b{int(round(b*100)):02d}"
                                              f"{tag}_{rlab.lower()}{a.suffix}.pdf"),
                                 scale_min=(a.draw_min_count if a.scale_all_cells else a.min_count),
                                 head=None if a.no_budget_title else budget_label(b))
@@ -429,7 +471,7 @@ def main():
                 panel_fig(d, [(d[np.isclose(d.budget, b)], sc, budget_label(b)) for b in budgets],
                           nb, a.draw_min_count, band,
                           f"{lab}: hard selection at matched $\\epsilon_2$ ({SCALAR_LAB[sc]}, vs random)",
-                          os.path.join(a.figdir, f"fig5_{key}_hardsel_{sc}{sfx}{a.suffix}.pdf"), "random",
+                          main_out(f"attribute_{key}_hardsel_{sc}{sfx}{a.suffix}.pdf"), "random",
                           scale_min=(a.draw_min_count if a.scale_all_cells else a.min_count),
                           head_only=a.budget_only_title)
 

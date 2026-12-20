@@ -26,17 +26,19 @@ mpl.rcParams.update({
 })
 _REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RES = os.path.join(_REPO, "results", "5tasks")
-OUTDIR = os.path.join(_REPO, "figs_all")
+# figs_paper/ holds the paper panels, figs_all/ the working copies.
+OUTDIRS = [os.path.join(_REPO, "figs_paper"), os.path.join(_REPO, "figs_all")]
 
 COL = {"unif": "#7F7F7F", "nov": "#0072B2", "res": "#D55E00"}
 
 
 def save(fig, name):
-    os.makedirs(OUTDIR, exist_ok=True)
-    for ext in ("png", "pdf"):
-        p = os.path.join(OUTDIR, f"{name}.{ext}")
-        fig.savefig(p, dpi=200, bbox_inches="tight")
-        print(f"  wrote {p}")
+    for outdir in OUTDIRS:
+        os.makedirs(outdir, exist_ok=True)
+        for ext in ("png", "pdf"):
+            p = os.path.join(outdir, f"{name}.{ext}")
+            fig.savefig(p, dpi=200, bbox_inches="tight")
+            print(f"  wrote {p}")
     plt.close(fig)
 
 

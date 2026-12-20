@@ -2,10 +2,10 @@
 """
 Figures for the finite-sample validation (scripts_theory/run_finite_n.py).
 
-  figs_paper/ + figs_all/  fig_supp_finite_n_clean  one panel: the two
+  figs_paper/ + figs_all/  fig6_finite_n            one panel: the two
                            reweighting schemes on a linear axis, where the
                            novelty sign flip is legible. --annotated also
-                           writes fig_supp_finite_n, with the n -> infinity
+                           writes fig6_finite_n_annotated, with the n -> infinity
                            values labelled.
 
 Reads results/finite_n_gap.csv, so styling can be changed without rerunning.
@@ -107,18 +107,18 @@ def main():
     ap.add_argument("--csv", default=CSV)
     ap.add_argument("--outdir", default=None, help="override both dirs (testing)")
     ap.add_argument("--annotated", action="store_true",
-                    help="also write fig_supp_finite_n with the n -> infinity labels")
+                    help="also write fig6_finite_n_annotated with the n -> infinity labels")
     a = ap.parse_args()
     df = pd.read_csv(a.csv)
 
     # the paper panel is the annotation-free one
-    for suf, annot in ((("_clean", False),) + ((("", True),) if a.annotated else ())):
+    for suf, annot in ((("", False),) + ((("_annotated", True),) if a.annotated else ())):
         fig, ax = plt.subplots(figsize=(4.6, 3.6))
         panel_main(ax, df, annot=annot)
         if not annot:
             ax.set_title("")
         fig.tight_layout()
-        save(fig, f"fig_supp_finite_n{suf}", paper=True, outdir=a.outdir)
+        save(fig, f"fig6_finite_n{suf}", paper=True, outdir=a.outdir)
 
 
 if __name__ == "__main__":

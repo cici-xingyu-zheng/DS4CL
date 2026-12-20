@@ -8,7 +8,7 @@ Joint panel: 2-D histogram on a square panel, rho_a over [0, 1] and rho_b over
 visually square; colour = pairs per cell. rho_b = 0 is marked. Marginal histograms of rho_a and rho_b (same bins) on the top and
 right edges.
 
-Output: figs_all/rho_density.{pdf,png}  (not a paper panel)
+Output: fig10_rho_density.{pdf,png} in figs_paper/ and figs_all/  (Fig. 10)
 
 Usage:
     python scripts_linear_cifar/plot_rho_density.py
@@ -42,7 +42,7 @@ FS = 16
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--csv", default=CSV)
-    ap.add_argument("--stem", default="rho_density")
+    ap.add_argument("--stem", default="fig10_rho_density")
     ap.add_argument("--n-cells", type=int, default=8,
                     help="cells per axis (8 keeps rho_b = 0 on a cell edge)")
     a = ap.parse_args()

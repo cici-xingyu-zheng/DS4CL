@@ -233,7 +233,7 @@ def parse_args():
                    help=f"Budgets for panels b-d (default: {DEFAULT_BUDGETS})")
     p.add_argument("--band", nargs="+", type=float, default=None,
                    help="boundary uncertainty half-widths, e.g. --band 0.06 0.18 (1-sigma / 95%%)")
-    p.add_argument("--output", default="figs_all/fig6_cub.pdf",
+    p.add_argument("--output", default="figs_all/cub_hardsel_curves.pdf",
                    help="Output PDF path")
     return p.parse_args()
 

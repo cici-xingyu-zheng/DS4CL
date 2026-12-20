@@ -31,7 +31,7 @@ Layout:
 
 Run from the repo root:
     python scripts_theory/fig3c_gap_vs_budget.py [output_directory]
-Writes the three-panel fig3_gaussian_GvsB to figs_paper/ and figs_all/, and the
+Writes the three-panel fig3_hard_selection to figs_paper/ and figs_all/, and the
 numerics to results/fig3c_G/. An output_directory receives everything instead.
 """
 
@@ -295,7 +295,7 @@ if __name__ == "__main__":
     data = simulate()
     save_numeric(data, data_dir)
     print("rendering...")
-    print("assembling fig3_gaussian_GvsB (panels a, b from fig3_selection_gaussian)...")
+    print("assembling fig3_hard_selection (panels a, b from fig3_selection_gaussian)...")
     dirs = [fig_dir] if len(sys.argv) > 1 else [REPO_ROOT / "figs_paper", FIG_DIR]
-    save_assembled(fig_assembled(data["res"], fig3g.simulate()), "fig3_gaussian_GvsB", dirs)
+    save_assembled(fig_assembled(data["res"], fig3g.simulate()), "fig3_hard_selection", dirs)
     print("done")

@@ -1,25 +1,26 @@
 #!/usr/bin/env python3
 """
-Paper Fig. 4 panels (written to figs_paper/ and figs_all/):
+Paper Fig. 4 and Fig. 11 panels (written to figs_paper/ and figs_all/):
 
-  fig4a  single-pair trade-off panel: eps1 vs eps2 along the anchored lambda
+  fig4a_tradeoff  single-pair trade-off panel: eps1 vs eps2 along the anchored lambda
              sweep, soft reweighting beta = 1, zoom inset; grey circle = shared
              start (lambda -> inf, W1), filled circle = each rule's end
              (lambda -> 0); title gives rho_a and rho_b (from
              results/reweight/lambda_sweep.csv). Pair = the one whose rho_a is
              closest to the median over the 50 pairs unless --pair is given.
-  fig4b  one axes: matched-eps2 gap G_rel(u) for reweight beta = 1 (dashed)
+  fig4b_matched_gap  one axes: matched-eps2 gap G_rel(u) for reweight beta = 1 (dashed)
              and selection B = 70% (solid), colour = rule, mean + 95% CI band
              (t-based, resampling unit = task pair), no per-pair lines; shared
              u_lo = 0.150 shading; y-limits fit the B = 70% curves.
-  fig4c  fixed-lambda (default lambda) grouped bars of the eps1
+  fig4c_fixed_lambda  fixed-lambda (default lambda) grouped bars of the eps1
              advantage over uniform, groups reweight (beta = 1), B = 70/50/30 %,
              bars novelty / residual, 95% CI error bars in #404040, no outlines.
-  fig4c_eps2  companion of fig4c: the task-2 test-error penalty vs uniform at
+  fig11b_task2_penalty  (Fig. 11b) companion of fig4c_fixed_lambda: the task-2 test-error penalty vs uniform at
              the same lambda.
 
   --fig11    fig11a_randpair_s17, fig11a_randpair_s42, fig11a_randpair_s19: the
-             fig4a panel for the three pairs of Fig. 11a. fig4c_eps2 is Fig. 11b.
+             Fig. 4a panel for the three pairs of Fig. 11a. Fig. 11b is written by
+             the run without --fig11.
 
 All panels share fonts and a 3.6-inch height.
 
@@ -82,7 +83,7 @@ def draw_simple(ax, df, pair, marker_size=2.2, lw=1.5):
     ax.plot(e2[0], e1[0], marker="o", ms=8, color=COLORS["uniform"], mec="none", ls="none", zorder=6)
 
 
-def fig4a(pair, stem="fig4a", why=None):
+def fig4a(pair, stem="fig4a_tradeoff", why=None):
     df = tr.load_dense()
     per = df.groupby("pair_name").rho_a.first()
     if pair is None:
@@ -177,7 +178,7 @@ def fig4b():
     # and clips the y tick labels on the left
     ax.legend(handles=handles, loc="upper right", fontsize=10, frameon=False, ncol=1)
     fig.tight_layout()
-    save_both(fig, "fig4b")
+    save_both(fig, "fig4b_matched_gap")
 
     # window means (95% CI) on the shared window [max(0.15, u_lo), 0.6]
     lo = max(0.15, u_lo)
@@ -206,7 +207,7 @@ def group_colors(rule, n_groups, flat=False):
     return sns.color_palette(PALETTES[rule], n_groups).as_hex()
 
 
-def fig4c(lam_ratio=1.0, stem="fig4c", flat=False, metric="eps1"):
+def fig4c(lam_ratio=1.0, stem="fig4c_fixed_lambda", flat=False, metric="eps1"):
     """Grouped bars at one fixed lambda.
 
     metric="eps1" (default): the retention gap, (eps1_unif - eps1_score)/eps1_unif,
@@ -292,7 +293,7 @@ def main():
     fig4a(args.pair)
     fig4b()
     fig4c(flat=args.flat)
-    fig4c(flat=args.flat, stem="fig4c_eps2", metric="eps2")
+    fig4c(flat=args.flat, stem="fig11b_task2_penalty", metric="eps2")
 
 
 if __name__ == "__main__":

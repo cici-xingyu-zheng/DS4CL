@@ -3,7 +3,9 @@
 Estimator calibration figures: true (rho_a, rho_b) -> estimated, on the theory's generative
 model. Plotting only; reads the per-run CSV that check_estimator_calibration.py writes.
 
-Three figures, named after the input CSV (<stem>_*.pdf in --figdir):
+The noise figure is Fig. 9 and is written to figs_paper/fig9_estimator_calibration.pdf.
+The others are diagnostics, named after the input CSV (<stem>_*.pdf in figs_all/).
+--figdir sends everything to one directory.
 
 By default only the Fig. 5 ("sweep") estimators are drawn: fixed rank k = 50, rho_b in all
 of V1. --estimators sweep fixed overlays the noise-floor-rank / shared-direction variant.
@@ -22,7 +24,7 @@ of V1. --estimators sweep fixed overlays the noise-floor-rank / shared-direction
   noise      2 x 2, alpha = --rho-b-alpha only: Pearson r of hat rho_a and corrected hat rho_b
              against the truth across every sigma_x in the CSV (top), and every run's estimate
              against the truth at --scatter-sigma-x with the diagonal (bottom); named
-             <stem>_noise.pdf, no _sx suffix.
+             fig9_estimator_calibration.pdf.
   margin     the boundary margin rho_b - rho_a/2: estimated vs true (left), and the error
              distribution with the sd (1 sigma) and 95th-pct |error| bands (right).
 
@@ -286,7 +288,8 @@ def main():
     p.add_argument("--input", default="results/attribute/estimator_calibration.csv")
     p.add_argument("--sigma-x", type=float, default=0.3,
                    help="feature-noise level to plot (the CSV holds several)")
-    p.add_argument("--figdir", default="figs_all")
+    p.add_argument("--figdir", default=None,
+                   help="default: figs_paper for the noise figure (Fig. 9), figs_all for the rest")
     p.add_argument("--figs", nargs="+", choices=["recovery", "rank", "scatter", "margin", "corr", "noise"],
                    default=["recovery", "rank", "margin"])
     p.add_argument("--estimators", nargs="+", choices=["sweep", "fixed"], default=["sweep"],
@@ -304,8 +307,7 @@ def main():
     d = pd.read_csv(a.input)
     setting = d.setting.iloc[0] if "setting" in d.columns else "default"
     if "noise" in a.figs:
-        stem0 = os.path.join(a.figdir, os.path.splitext(os.path.basename(a.input))[0])
-        fig_noise(d, f"{stem0}_noise.pdf", f"{setting}: D = {d.D.iloc[0]}, N = {d.N.iloc[0]} per task, "
+        fig_noise(d, os.path.join(a.figdir or "figs_paper", "fig9_estimator_calibration.pdf"), f"{setting}: D = {d.D.iloc[0]}, N = {d.N.iloc[0]} per task, "
                   f"{d.seed.nunique()} seeds")
         a.figs = [f for f in a.figs if f != "noise"]
     sx = d.sigma_x.unique()[np.argmin(np.abs(d.sigma_x.unique() - a.sigma_x))]
@@ -314,7 +316,7 @@ def main():
     title = (f"{setting}: D = {d.D.iloc[0] if 'D' in d.columns else 100}, "
              f"N = {d.N.iloc[0] if 'N' in d.columns else 300} per task, $\\sigma_x$ = {sx:g}, "
              f"{d.seed.nunique()} seeds")
-    stem = os.path.join(a.figdir, os.path.splitext(os.path.basename(a.input))[0] + f"_sx{sx:g}")
+    stem = os.path.join(a.figdir or "figs_all", os.path.splitext(os.path.basename(a.input))[0] + f"_sx{sx:g}")
     print(f"{a.input}: {len(d)} runs at sigma_x = {sx:g}")
     for f in a.figs:
         globals()[f"fig_{f}"](d, f"{stem}_{f}.pdf", title)

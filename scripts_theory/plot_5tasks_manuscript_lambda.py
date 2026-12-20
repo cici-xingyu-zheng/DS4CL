@@ -22,8 +22,9 @@ proximal penalty is lambda ||W - W_prev||_F^2 / N_y, so lambda = lam_s / GAMMA
 (GAMMA = N_s / N_x = 0.002): lam_s = 0.1 -> 50, lam_s = 1.5 -> 750. Only the
 labels are converted.
 
-Writes figs_all/5tasks_matched_2row_lam{50,750}.{pdf,png}; the plotted means
-and intervals are printed.
+Writes fig8a_five_tasks_lam750 and fig8b_five_tasks_lam50 (pdf and png) to
+figs_paper/ and figs_all/, or to outdir only if one is given; the plotted
+means and intervals are printed.
 
 Usage (repo root):  python scripts_theory/plot_5tasks_manuscript_lambda.py [outdir]
 """
@@ -116,6 +117,9 @@ def draw(z, gaps, conds, st, sw):
     return fig, axs, stats
 
 
+PANEL = {"750": "fig8a", "50": "fig8b"}     # paper panel of each lambda
+
+
 def figure(z, j, gamma, lam_s, outdir):
     conds = list(z["conds"])
     T = z["L"].shape[-1]
@@ -125,7 +129,7 @@ def figure(z, j, gamma, lam_s, outdir):
     if report:
         raise RuntimeError(report)
     lam, tex, tag = ms_lambda(lam_s, gamma)
-    stem = "5tasks_matched_2row_lam" + tag
+    stem = PANEL.get(tag, "fig8") + "_five_tasks_lam" + tag
 
     with plt.rc_context(STYLE):
         fig, axs, stats = draw(z, gaps, conds, st, sw)
@@ -150,7 +154,7 @@ def report_pint(rows, stem, tex):
 
 def main():
     if len(sys.argv) > 1:
-        P.OUTDIR = sys.argv[1]
+        P.OUTDIRS = [sys.argv[1]]
     z = dict(np.load(os.path.join(P.RES, "sequences.npz")))
     with open(os.path.join(P.RES, "meta.json")) as fh:
         meta = json.load(fh)
@@ -161,7 +165,7 @@ def main():
         j = int(np.argmin(np.abs(z["lams"] - lam_s)))
         if abs(z["lams"][j] - lam_s) > 1e-12 * lam_s:
             raise ValueError("lambda %g not on the stored grid" % lam_s)
-        figure(z, j, gamma, float(z["lams"][j]), P.OUTDIR)
+        figure(z, j, gamma, float(z["lams"][j]), P.OUTDIRS)
 
 
 if __name__ == "__main__":

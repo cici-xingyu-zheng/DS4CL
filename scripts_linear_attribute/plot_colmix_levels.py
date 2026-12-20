@@ -11,8 +11,8 @@ over u in [--u-lo, --u-hi].
 
 Usage:
     python scripts_linear_attribute/plot_colmix_levels.py \
-        --input results/attribute/awa2_reweight_k85.csv \
-        --output figs_all/fig5_awa2_levels.pdf
+        --input results/attribute/awa2_reweight_k85.csv --rho-b-alpha 0.5 --short-titles --min-count 5
+writes Fig. 19 to figs_paper/fig19_awa2_permutation_levels.pdf (--output to change it).
 """
 import argparse
 import os
@@ -35,7 +35,7 @@ from src.plot_utils import setup_rcparams, savefig_pdf
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--input", required=True)
-    p.add_argument("--output", required=True)
+    p.add_argument("--output", default="figs_paper/fig19_awa2_permutation_levels.pdf")
     p.add_argument("--bins", type=int, default=6)
     p.add_argument("--u-lo", type=float, default=0.4)
     p.add_argument("--u-hi", type=float, default=0.6)
