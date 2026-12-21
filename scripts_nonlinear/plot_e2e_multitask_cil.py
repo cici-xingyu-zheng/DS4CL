@@ -54,6 +54,7 @@ def main():
     p.add_argument("--shared-proj", default="results/nonlinear/proj_full/proj.csv")
     p.add_argument("--out-dir", default="figs_testing")
     p.add_argument("--prefix", default="cil_test")
+    p.add_argument("--title", default="Class-incremental pilot")
     args = p.parse_args()
     out_dir = Path(args.out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -71,7 +72,7 @@ def main():
     n = len(seqs)
     fmt = lambda x, d=3: "{:.{d}f} ± {:.{d}f}".format(*mean_sem(x), d=d)
     signs = lambda d: f"{int((d > 0).sum())}/{int((d < 0).sum())}/{int((d == 0).sum())}"
-    md = [f"# Class-incremental pilot: {n} sequences ({seqs[0]} .. {seqs[-1]})", ""]
+    md = [f"# {args.title}: {n} sequences ({seqs[0]} .. {seqs[-1]})", ""]
 
     # ---- the two scripts must start their chains from the same task-1 model ----
     cols = ["train_loss", "test_cil_task1", "test_til_task1", "test_cil_current",
@@ -178,6 +179,67 @@ def main():
                   f"{int((a['frac_newest'] > 0.9).sum())}/{n} |")
     md.append("")
 
+    # range over sequences and build-up within a stage
+    t1 = last[last["eval_task"] == 1].set_index(["seq_name", "method"])["frac_newest"]
+    fe = ep[ep["stage"] > 1].groupby(["method", "epoch"])["frac_newest_task1"].mean()
+    md += [f"**Task-1 images assigned to the newest task: range over sequences after task {T}, "
+           "and build-up over the epochs of a stage (mean over tasks 2 to 5 and sequences)**", "",
+           "| chain | lowest sequence | highest sequence | after epoch 1 | after epoch 5 | "
+           "after epoch 15 |", "|---|---|---|---|---|---|"]
+    for label, _, m in chains:
+        a = t1.xs(m, level="method")
+        md.append(f"| {label} | {a.min():.3f} | {a.max():.3f} | "
+                  + " | ".join(f"{fe[(m, e_)]:.3f}" for e_ in (1, 5, 15)) + " |")
+    md.append("")
+    # rebound of task-1 accuracy when the next task starts
+    md += ["**Task-1 CIL accuracy at the end of a stage and after the first epoch of the next** "
+           "(mean over sequences)", "",
+           "| chain | " + " | ".join(f"end of task {s} → epoch 1 of task {s + 1}"
+                                    for s in stages[1:-1]) + " |",
+           "|---|" + "---|" * (len(stages) - 2)]
+    for label, _, m in chains:
+        d = ep[ep["method"] == m]
+        cells = []
+        for s in stages[1:-1]:
+            a_ = d[(d["stage"] == s) & (d["epoch"] == d["epoch"].max())]["test_cil_task1"].mean()
+            b_ = d[(d["stage"] == s + 1) & (d["epoch"] == 1)]["test_cil_task1"].mean()
+            cells.append(f"{a_:.3f} → {b_:.3f}")
+        md.append(f"| {label} | " + " | ".join(cells) + " |")
+    md.append("")
+
+    # ---- how well each task is learned, and how much of it is kept ----
+    cur = acc[(acc["stage"] > 1) & (acc["eval_task"] == acc["stage"])]
+    mid = [s for s in stages[1:-1]]
+    learned = acc[(acc["eval_task"] == acc["stage"]) & acc["stage"].isin(mid)]
+    kept = last[last["eval_task"].isin(mid)]
+    lastep = ep[(ep["stage"] > 1) & (ep["epoch"] == ep["epoch"].max())]
+    md += ["## Learning of the current task", "",
+           f"Over the {len(cur) // len(chains)} task runs of each chain (tasks 2 to {T}, {n} "
+           "sequences): number with current-task accuracy below 0.90 / below 0.80; training "
+           "loss after the last epoch; accuracy of tasks 2 to "
+           f"{T - 1} when just learned and after task {T}; correlation of current-task TIL "
+           "accuracy with the size of the smallest class in the training subset.", "",
+           "| chain | TIL < 0.90 / < 0.80 | CIL < 0.90 / < 0.80 | final training loss | "
+           "CIL learned → end | TIL learned → end | r(smallest class, TIL) |",
+           "|---|---|---|---|---|---|---|"]
+    for label, _, m in chains:
+        c, l, k = cur[cur["method"] == m], learned[learned["method"] == m], kept[kept["method"] == m]
+        r = np.corrcoef(c["min_class_selected"], c["acc_til"])[0, 1]
+        md.append(f"| {label} | {int((c['acc_til'] < .9).sum())} / {int((c['acc_til'] < .8).sum())} | "
+                  f"{int((c['acc_cil'] < .9).sum())} / {int((c['acc_cil'] < .8).sum())} | "
+                  f"{lastep[lastep['method'] == m]['train_loss'].mean():.4f} | "
+                  f"{l['acc_cil'].mean():.3f} → {k['acc_cil'].mean():.3f} | "
+                  f"{l['acc_til'].mean():.3f} → {k['acc_til'].mean():.3f} | {r:.2f} |")
+    md.append("")
+    md += ["Current-task accuracy after each task (mean ± SEM):", "",
+           "| chain | kind | " + " | ".join(f"task {s}" for s in stages[1:]) + " |",
+           "|---|---|" + "---|" * (len(stages) - 1)]
+    for label, _, m in chains:
+        for k, kname in (("acc_cil", "CIL"), ("acc_til", "TIL")):
+            md.append(f"| {label} | {kname} | " + " | ".join(
+                fmt(cell(k, m, s, "current")) for s in stages[1:]) + " |")
+    md.append("")
+
     # ---- paired comparisons ----
     md += ["## Paired comparisons", "",
            f"First chain minus second, paired over the {n} sequences: mean ± SEM and the number "
@@ -257,6 +319,11 @@ def main():
                 + [fmt(cell(k, m, s, c)) for k, _ in KINDS for c in ("task1", "past", "current")])
                 + " |")
         md.append("")
+    cs = sh[(sh["stage"] > 1) & (sh["eval_task"] == sh["stage"])]
+    md += ["Shared head, current-task accuracy after each task: "
+           + "; ".join(f"{label} " + ", ".join(
+               f"{cs[(cs['method'] == m) & (cs['stage'] == s)]['acc'].mean():.3f}"
+               for s in stages[1:]) for label, _, m in chains) + ".", ""]
     avg_s = sh[sh["stage"] == T].groupby(["seq_name", "method"])["acc"].mean()
     md += [f"**Average over the five tasks after task {T}**", "",
            "| chain | shared head | CIL | TIL | TIL − shared (better/worse/equal) |",
