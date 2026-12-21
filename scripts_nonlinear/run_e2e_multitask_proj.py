@@ -32,6 +32,24 @@ gradient is removed before every optimiser step:
               layers, the class token, the position embedding and the patch
               embedding.
 
+  freeze_only the parameters a gpm chain freezes are frozen after task 1, and
+              nothing is projected: the control for how much of gpm's effect
+              is due to the freezing alone.
+
+  novelty_gpm_<eps>, residual_gpm_<eps>
+              gpm as above, but each task is trained on the top ``--budget``
+              fraction by the normalised novelty or residual score instead of
+              a random subset. The scores are those of run_e2e_multitask.py
+              (score_c_norm, score_a_norm), computed from the chain's own
+              model before the task is trained; the novelty subspaces are the
+              rank --pca-rank PCA of all training features of each learned
+              task. Each gpm basis is built from the selected subset.
+
+Chains are named on the command line (``--chains``). ``--reuse`` names the
+main CSV of an earlier run of this script: a chain of a sequence that is in it
+is copied from there instead of being trained, provided the task-1 training
+rows of the two runs are identical.
+
 Outputs (resumable per sequence):
   {output}            one row per (sequence, method, stage, eval_task): test
                       accuracy and test MSE (softmax output vs one-hot, mean
@@ -72,7 +90,8 @@ import torch.nn.functional as F
 
 from src.utils import set_seed, append_rows_to_csv, log
 from src.subspace import compute_pca, estimate_rho_a
-from src.selection import select_random
+from src.scores import compute_novelty_norms
+from src.selection import select_random, select_topk
 from run_e2e_sweep import Net, pick_device, amp, batched, accuracy, train, task_subset
 from run_e2e_multitask import make_sequences, past_basis, header
 
@@ -245,6 +264,31 @@ def check_toy(lines):
 
 # ---------------------------------------------------------------------- main
 
+def parse_chain(name: str) -> SimpleNamespace:
+    """Chain description from its name: how the training subset is selected,
+    the gpm threshold (None: no gpm), whether the unprotected parameters are
+    frozen, and whether only the readout is projected."""
+    if name == "proj_head":
+        return SimpleNamespace(name=name, select="random", eps=None, freeze=False, head=True)
+    if name == "freeze_only":
+        return SimpleNamespace(name=name, select="random", eps=None, freeze=True, head=False)
+    select, _, rest = name.rpartition("gpm_")
+    select = select.rstrip("_") or "random"
+    if select not in ("random", "novelty", "residual") or not rest:
+        raise SystemExit(f"unknown chain '{name}'")
+    return SimpleNamespace(name=name, select=select, eps=float(rest), freeze=True, head=False)
+
+
+def load_reuse(path):
+    """Rows of an earlier run, per file, or None."""
+    if path is None:
+        return None
+    f = Path(path)
+    read = lambda g: pd.read_csv(g, float_precision="round_trip")   # exact values, as written
+    return {"acc": read(f), "epoch": read(f.with_name(f.stem + "_epoch.csv")),
+            "rank": read(f.with_name(f.stem + "_rank.csv"))}
+
+
 def parse_args():
     p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     p.add_argument("--output", required=True)
@@ -256,10 +300,12 @@ def parse_args():
     p.add_argument("--pair-seed", type=int, default=0)
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--budget", type=float, default=0.7)
-    p.add_argument("--methods", nargs="+", choices=["proj_head", "gpm"],
-                   default=["proj_head", "gpm"])
-    p.add_argument("--eps", nargs="+", type=float, default=[0.90, 0.95, 0.99],
-                   help="energy thresholds of the gpm chains (one chain each)")
+    p.add_argument("--chains", nargs="+",
+                   default=["proj_head", "gpm_0.90", "gpm_0.95", "gpm_0.99"],
+                   help="proj_head, gpm_<eps>, freeze_only, novelty_gpm_<eps>, "
+                        "residual_gpm_<eps>")
+    p.add_argument("--reuse", default=None,
+                   help="main CSV of an earlier run: chains found there are copied, not rerun")
     p.add_argument("--gpm-images", type=int, default=300)
     p.add_argument("--gpm-max-vectors", type=int, default=20000)
     p.add_argument("--pca-rank", type=int, default=50)
@@ -305,14 +351,13 @@ def main():
     seqs = make_sequences(1 if args.checks else args.n_seqs, args.n_tasks,
                           args.classes_per_task, args.pair_seed)
     C, T = args.classes_per_task, args.n_tasks
-    chains = [("proj_head", None)] if "proj_head" in args.methods else []
-    if "gpm" in args.methods:
-        chains += [(f"gpm_{e:.2f}", e) for e in args.eps]
+    chains = [parse_chain(c) for c in args.chains]
+    reuse = load_reuse(args.reuse)
     meta = {"seed": args.seed, "budget": args.budget, "lr": args.lr, "head_lr": args.head_lr,
             "batch_size": args.batch_size, "epochs_task1": args.epochs_task1,
             "epochs_later": args.epochs_later, "pca_rank": args.pca_rank,
             "gpm_images": args.gpm_images, "gpm_max_vectors": args.gpm_max_vectors}
-    log(f"sequences={len(seqs)} tasks={T} budget={args.budget} chains={[c for c, _ in chains]} "
+    log(f"sequences={len(seqs)} tasks={T} budget={args.budget} chains={[c.name for c in chains]} "
         f"lr={args.lr} head_lr={args.head_lr} bs={args.batch_size} "
         f"epochs={args.epochs_task1}+{args.epochs_later}/task")
 
@@ -380,22 +425,55 @@ def main():
             return
 
         # Task-1 activations are the same for every gpm chain: collect once.
-        if any(e is not None for _, e in chains):
+        # Chains that can be copied from the earlier run (same task-1 training rows).
+        copied = set()
+        if reuse is not None:
+            old1 = reuse["epoch"][(reuse["epoch"]["seq_name"] == seq["name"])
+                                  & (reuse["epoch"]["method"] == TASK1_MARKER)]
+            cols = ["train_loss", "test_acc_task1", "test_acc_current"]
+            same = len(old1) == len(ep_rows) and np.array_equal(
+                old1[cols].to_numpy(), pd.DataFrame(ep_rows)[cols].to_numpy())
+            have = set(reuse["acc"][reuse["acc"]["seq_name"] == seq["name"]]["method"])
+            if same:
+                copied = {c.name for c in chains} & have
+            elif have:
+                log(f"{seq['name']}: task-1 rows differ from the earlier run, nothing copied",
+                    "warn")
+
+        if any(c.eps is not None and c.name not in copied for c in chains):
             grams1, counts1 = collect_grams(
                 net, X1, args.gpm_images, args.gpm_max_vectors,
                 torch.Generator().manual_seed(args.seed + 1000))
 
         summary = []
-        for method, eps in chains:
+        for chain in chains:
+            method, eps = chain.name, chain.eps
+            if method in copied:
+                for key, rows in (("acc", acc_rows), ("epoch", ep_rows), ("rank", rank_rows)):
+                    d = reuse[key]
+                    rows += d[(d["seq_name"] == seq["name"])
+                              & (d["method"] == method)].to_dict("records")
+                final = [r for r in acc_rows if r["method"] == method and r["stage"] == T]
+                summary.append(f"{method} (copied): t1={final[0]['acc']:.3f} "
+                               f"past={np.mean([r['acc'] for r in final[:-1]]):.3f} "
+                               f"cur={final[-1]['acc']:.3f}")
+                continue
             net.load_state_dict(state1)
             # stage 1 is identical for every chain
             acc_rows += stage_rows(method, 1, len(X1), len(X1) // C, float("nan"))
             layers = linear_layers(net)
-            if eps is None:
-                set_trainable(net)
-                bases = [V1]
-            else:
-                set_trainable(net, gpm_trainable(net))
+            set_trainable(net, gpm_trainable(net) if chain.freeze else None)
+            keep_bases = chain.head or chain.select == "novelty"
+            bases = [V1]
+
+            def head_rank_row(stage):
+                rank_rows.append({
+                    "seq_name": seq["name"], "method": method, "stage": stage,
+                    "layer": "head", "in_dim": feat_dim, "rank": past_basis(bases).shape[1],
+                    "n_vectors": float("nan"), "covered_before": float("nan"),
+                    "covered_after": float("nan"), "eps": float("nan")})
+
+            if eps is not None:
                 gpm = {n: None for n in layers}
 
                 def gpm_update(grams, counts, stage):
@@ -411,17 +489,28 @@ def main():
                 gpm_update(grams1, counts1, 1)
 
             for stage in range(2, T + 1):
-                Xs, ys, Ys, step_seed = random_subset(stage)
-                hook = Projector()
-                if eps is None:
-                    M = past_basis(bases)
-                    hook.add(net.head.weight, M)
-                    rank_rows.append({
-                        "seq_name": seq["name"], "method": method, "stage": stage - 1,
-                        "layer": "head", "in_dim": feat_dim, "rank": M.shape[1],
-                        "n_vectors": float("nan"), "covered_before": float("nan"),
-                        "covered_after": float("nan"), "eps": float("nan")})
+                if chain.select == "random":
+                    Xs, ys, Ys, step_seed = random_subset(stage)
                 else:
+                    # Scores of run_e2e_multitask.py, from this chain's current model.
+                    X, y, Y = train_sets[stage - 1]
+                    step_seed = args.seed + stage - 2
+                    Fx = features(X)
+                    with torch.no_grad():
+                        probs = torch.softmax(net.head(Fx).cpu(), dim=1)
+                    Fx = Fx.cpu()
+                    if chain.select == "residual":
+                        score = torch.sum((probs - Y.cpu()) ** 2, dim=1)
+                    else:
+                        score = compute_novelty_norms(Fx, past_basis(bases))
+                    score = score / torch.sum(Fx ** 2, dim=1).clamp_min(1e-12)
+                    idx = select_topk(score, max(1, int(args.budget * len(X)))).to(device)
+                    Xs, ys, Ys = X[idx], y[idx], Y[idx]
+                hook = Projector()
+                if chain.head:
+                    hook.add(net.head.weight, past_basis(bases))
+                    head_rank_row(stage - 1)
+                elif eps is not None:
                     for n, mod in layers.items():
                         if gpm[n] is not None:
                             hook.add(mod.weight, gpm[n])
@@ -429,25 +518,20 @@ def main():
                 hist = train(net, Xs, Ys, args.epochs_later, args,
                              torch.Generator().manual_seed(step_seed),
                              {"task1": test_sets[0], "task2": test_sets[stage - 1]},
-                             grad_hook=hook)
+                             grad_hook=hook if hook.items else None)
                 acc_rows += stage_rows(method, stage, len(Xs), int(counts.min()),
                                        hook.kept_fraction())
                 ep_rows += epoch_rows(method, stage, hist,
                                       args.epochs_task1 + (stage - 2) * args.epochs_later + 1)
                 del hook
                 # Extend the stored subspaces with the task just learned.
-                if eps is None:
+                if keep_bases:
                     # as the novelty chain: all training images of the task, current model
                     Vs, _, _ = compute_pca(features(train_sets[stage - 1][0]).cpu(), args.pca_rank)
                     bases.append(torch.from_numpy(Vs).float())
-                    if stage == T:
-                        rank_rows.append({
-                            "seq_name": seq["name"], "method": method, "stage": stage,
-                            "layer": "head", "in_dim": feat_dim,
-                            "rank": past_basis(bases).shape[1],
-                            "n_vectors": float("nan"), "covered_before": float("nan"),
-                            "covered_after": float("nan"), "eps": float("nan")})
-                else:
+                    if chain.head and stage == T:
+                        head_rank_row(stage)
+                if eps is not None:
                     gpm_update(*collect_grams(
                         net, Xs, args.gpm_images, args.gpm_max_vectors,
                         torch.Generator().manual_seed(args.seed + 1000 + stage)), stage)
