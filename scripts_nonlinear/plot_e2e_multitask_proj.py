@@ -327,7 +327,7 @@ def main():
                "", "| chain | " + " | ".join(f"task {s}" for s in g.columns) + " |",
                "|---|" + "---|" * len(g.columns)]
         md += [f"| {m} | " + " | ".join(f"{v:.3f}" for v in row) + " |"
-               for m, row in zip(g.index, g.values)]
+               for m, row in zip(g.index, g.values) if not np.isnan(row).all()]
         md.append("")
 
     # ---- gpm ranks ----
@@ -381,7 +381,7 @@ def main():
             print(f"wrote {f}")
 
     art = sib(base, "_artifacts") / f"{seqs[0]}.pt"
-    if art.exists():
+    if art.exists() and (acc_p["method"] == "proj_head").any():
         md += readout_basis_section(art)
 
     f = out_dir / f"{args.prefix}_tables.md"
