@@ -133,8 +133,13 @@ def accuracy(net, X, y) -> float:
     return float((pred == y).float().mean())
 
 
-def train(net, X, Y, epochs, args, gen, eval_sets):
-    """SGD on MSE(softmax, one-hot). Returns per-epoch history rows."""
+def train(net, X, Y, epochs, args, gen, eval_sets, grad_hook=None):
+    """SGD on MSE(softmax, one-hot). Returns per-epoch history rows.
+
+    ``grad_hook``, if given, is called as grad_hook(net) after every backward
+    pass and before the optimiser step, so it can modify the gradients in
+    place (run_e2e_multitask_proj.py projects them). Parameters with
+    requires_grad=False get no gradient and are left unchanged by the step."""
     groups = [{"params": net.head.parameters(), "lr": args.head_lr}]
     if net.backbone is not None:
         groups.append({"params": net.backbone.parameters(), "lr": args.lr})
@@ -152,6 +157,8 @@ def train(net, X, Y, epochs, args, gen, eval_sets):
             loss = F.mse_loss(torch.softmax(logits.float(), dim=1), Y[idx])
             opt.zero_grad(set_to_none=True)
             loss.backward()
+            if grad_hook is not None:
+                grad_hook(net)
             opt.step()
             tot += loss.item() * len(idx)
         hist.append({
