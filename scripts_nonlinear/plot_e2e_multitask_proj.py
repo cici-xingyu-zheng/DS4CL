@@ -17,7 +17,11 @@ the sequences the pilot has. Writes to figs_testing/ by default:
 """
 
 import argparse
+import os
+import sys
 from pathlib import Path
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))   # this folder has its own src/
 
 import numpy as np
 import pandas as pd
@@ -105,6 +109,47 @@ def layer_kind(name):
         return "readout"
     return {"qkv": "attention qkv", "proj": "attention out", "fc1": "MLP fc1",
             "fc2": "MLP fc2"}[name.rsplit(".", 1)[1]]
+
+
+def readout_basis_section(art_file, rank=50):
+    """How much of the task-1 features lies outside the readout basis of
+    proj_head, and how much of that is the mean feature vector. Uses the
+    task-1 features saved by run_e2e_multitask.py --diagnostics (float16) and
+    refits the centred PCA, so the numbers are those of the pilot up to the
+    randomised PCA solver and the storage precision."""
+    import torch
+    from src.subspace import compute_pca
+    from src.utils import set_seed
+    art = torch.load(art_file, weights_only=False)
+    ref = art["reference"][TASK1_MARKER][1]
+    set_seed(0)
+    train = ref["train"].double()
+    M = torch.from_numpy(compute_pca(ref["train"].float(), rank)[0]).double()
+    mu = train.mean(0)
+    mu_out = mu - M @ (M.T @ mu)
+    u = mu_out / mu_out.norm()
+    md = ["## Readout basis and the mean feature vector", "",
+          f"{art['seq_name']}, task-1 model. The basis M is the top {rank} directions of the "
+          "centred PCA of the task-1 training features, while the projection acts on the "
+          "uncentred features. The mean feature vector holds "
+          f"{float(mu.pow(2).sum() / train.pow(2).sum(1).mean()):.3f} of the mean squared "
+          f"feature norm, and {float(mu_out.pow(2).sum() / mu.pow(2).sum()):.3f} of its "
+          "squared norm is outside span(M).", "",
+          "| task-1 features | squared norm outside span(M) | of that, along the mean "
+          "vector's outside part | outside if that one direction were added to M | "
+          "centred features: outside span(M) |", "|---|---|---|---|---|"]
+    for name in ("train", "test"):
+        x = ref[name].double()
+        r = x - x @ M @ M.T
+        c = x - mu
+        rc = c - c @ M @ M.T
+        tot, out, along = x.pow(2).sum(), r.pow(2).sum(), (r @ u).pow(2).sum()
+        md.append(f"| {name} ({len(x)}) | {float(out / tot):.3f} | {float(along / out):.3f} | "
+                  f"{float((out - along) / tot):.3f} | "
+                  f"{float(rc.pow(2).sum() / c.pow(2).sum()):.3f} |")
+    md += ["", "Shares are of summed squared norms over the images (the check file reports "
+           "the mean of the per-image share, which is slightly lower).", ""]
+    return md
 
 
 def main():
@@ -250,6 +295,10 @@ def main():
             fig.savefig(f, dpi=200, bbox_inches="tight")
             plt.close(fig)
             print(f"wrote {f}")
+
+    art = sib(base, "_artifacts") / f"{seqs[0]}.pt"
+    if art.exists():
+        md += readout_basis_section(art)
 
     f = out_dir / "proj_test_tables.md"
     f.write_text("\n".join(md) + "\n")
