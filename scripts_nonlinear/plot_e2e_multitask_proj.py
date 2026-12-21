@@ -67,7 +67,8 @@ def per_stage(df, value):
     return out.reset_index()
 
 
-def draw_epochs(axes, ep, chains, stages):
+def draw_epochs(axes, ep, chains, stages, cols=("test_acc_task1", "test_acc_current"),
+                what="test accuracy"):
     start = ep.groupby("stage")["global_epoch_idx"].min()
     end = ep.groupby("stage")["global_epoch_idx"].max()
     n_epochs = int(end.max())
@@ -93,11 +94,11 @@ def draw_epochs(axes, ep, chains, stages):
     for z, (label, color, method) in enumerate(chains):
         chain = ep[ep["method"] == method]
         zo = 3 + len(chains) - z
-        line(axes[0], pd.concat([task1, chain]), "test_acc_task1", color, "-", zo, label)
+        line(axes[0], pd.concat([task1, chain]), cols[0], color, "-", zo, label)
         for s in stages[1:]:
-            line(axes[1], chain[chain["stage"] == s], "test_acc_current", color, "--", zo)
-    axes[0].set_ylabel("Task-1 test accuracy")
-    axes[1].set_ylabel("Test accuracy,\ntask being trained")
+            line(axes[1], chain[chain["stage"] == s], cols[1], color, "--", zo)
+    axes[0].set_ylabel(f"Task-1 {what}")
+    axes[1].set_ylabel(f"{what.capitalize()},\ntask being trained")
     axes[1].set_xlabel("Global epoch")
     for ax in axes:
         ax.set_xlim(0.5, n_epochs + 0.5)

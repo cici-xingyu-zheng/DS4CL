@@ -1,0 +1,278 @@
+#!/usr/bin/env python3
+"""
+Report for the class-incremental pilot (run_e2e_multitask.py and
+run_e2e_multitask_proj.py with --head class), with the shared-head results of
+the same sequences alongside. Writes to figs_testing/ by default:
+
+  cil_test_epochs_cil.png  class-incremental test accuracy against global
+  cil_test_epochs_til.png  epoch, and the same for task-incremental accuracy,
+                           in the style of Fig. 16c as two panels: task 1 (top)
+                           and the task being trained (bottom). Means over
+                           sequences, bands mean +/- SEM.
+  cil_test_tables.md       per stage: task-1, mean earlier-task and
+                           current-task accuracy of both kinds; five-task
+                           averages; the fraction of earlier-task test images
+                           predicted as a class of the newest task; paired
+                           comparisons; the shared-head numbers.
+"""
+
+import argparse
+import os
+import sys
+from pathlib import Path
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))   # this folder has its own src/
+
+import numpy as np
+import pandas as pd
+import matplotlib
+
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+
+from plot_cifar_mlp import pick_font
+from plot_e2e_multitask_proj import TASK1_MARKER, KEYS, mean_sem, per_stage, draw_epochs
+
+# label, colour, method name in the CSVs
+CHAINS = [
+    ("Random", "#808080", "random"),
+    ("Novelty", "#0072B2", "score_c_norm"),
+    ("Residual", "#D55E00", "score_a_norm"),
+    ("GPM 0.95", "#A45BC0", "gpm_0.95"),
+    ("Novelty + GPM 0.95", "#003A5D", "novelty_gpm_0.95"),
+]
+PAIRS = [("score_c_norm", "random"), ("score_a_norm", "random"), ("gpm_0.95", "random"),
+         ("novelty_gpm_0.95", "gpm_0.95")]
+KINDS = [("acc_cil", "class-incremental"), ("acc_til", "task-incremental")]
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    p.add_argument("--cil", default="results/nonlinear/cil_test/cil.csv")
+    p.add_argument("--cil-proj", default="results/nonlinear/cil_test/cil_proj.csv")
+    p.add_argument("--shared", default="results/nonlinear/e2e_multitask/e2e_multitask.csv")
+    p.add_argument("--shared-proj", default="results/nonlinear/proj_full/proj.csv")
+    p.add_argument("--out-dir", default="figs_testing")
+    p.add_argument("--prefix", default="cil_test")
+    args = p.parse_args()
+    out_dir = Path(args.out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    sib = lambda f, suffix: Path(f).with_name(Path(f).stem + suffix)
+
+    acc_a, acc_b = pd.read_csv(args.cil), pd.read_csv(args.cil_proj)
+    ep_a, ep_b = pd.read_csv(sib(args.cil, "_epoch.csv")), pd.read_csv(sib(args.cil_proj, "_epoch.csv"))
+    acc = pd.concat([acc_a, acc_b], ignore_index=True)
+    seqs = sorted(acc_a["seq_name"].unique(), key=lambda s: int(s.rsplit("_s", 1)[1]))
+    assert set(acc_b["seq_name"]) == set(seqs)
+    chains = [c for c in CHAINS if (acc["method"] == c[2]).any()]
+    label_of = {m: l for l, _, m in chains}
+    stages = sorted(acc["stage"].unique())
+    T, C = stages[-1], 5
+    n = len(seqs)
+    fmt = lambda x, d=3: "{:.{d}f} ± {:.{d}f}".format(*mean_sem(x), d=d)
+    signs = lambda d: f"{int((d > 0).sum())}/{int((d < 0).sum())}/{int((d == 0).sum())}"
+    md = [f"# Class-incremental pilot: {n} sequences ({seqs[0]} .. {seqs[-1]})", ""]
+
+    # ---- the two scripts must start their chains from the same task-1 model ----
+    cols = ["train_loss", "test_cil_task1", "test_til_task1", "test_cil_current",
+            "test_til_current"]
+    t1 = ep_a[ep_a["method"] == TASK1_MARKER].merge(
+        ep_b[ep_b["method"] == TASK1_MARKER], on=["seq_name", "epoch"], suffixes=("", "_b"))
+    same = all((t1[c] == t1[c + "_b"]).all() for c in cols)
+    md += ["## Task-1 model", "",
+           f"Task-1 training rows of the two scripts ({len(t1)} sequence-epochs: loss and four "
+           "accuracies) " + ("are identical: all five chains start from the same task-1 model."
+                             if same else "DIFFER: "
+                             + ", ".join(f"{c} {(t1[c] - t1[c + '_b']).abs().max():.2e}" for c in cols)),
+           ""]
+    s1 = acc[(acc["stage"] == 1) & (acc["method"] == "random")]
+    md += [f"After task 1: class-incremental accuracy {fmt(s1['acc_cil'])}, "
+           f"task-incremental {fmt(s1['acc_til'])} (the same by construction with one task).", ""]
+
+    # ---- figures ----
+    plt.style.use("seaborn-v0_8-darkgrid")
+    plt.rcParams["font.family"] = pick_font()
+    plt.rcParams.update({"axes.labelsize": 13, "xtick.labelsize": 12, "ytick.labelsize": 12})
+    ep = pd.concat([ep_a, ep_b[ep_b["method"] != TASK1_MARKER]], ignore_index=True)
+    for key, name in (("cil", "class-incremental"), ("til", "task-incremental")):
+        fig, axes = plt.subplots(2, 1, figsize=(11.5, 8.6), sharex=True, constrained_layout=True)
+        draw_epochs(axes, ep, chains, stages, cols=(f"test_{key}_task1", f"test_{key}_current"),
+                    what=f"{name} test accuracy")
+        for ax in axes:
+            ax.set_ylim(-0.03, 1.03)
+        f = out_dir / f"{args.prefix}_epochs_{key}.png"
+        fig.savefig(f, dpi=200, bbox_inches="tight")
+        plt.close(fig)
+        print(f"wrote {f}")
+
+    # ---- per-stage tables ----
+    wide = {k: per_stage(acc, k) for k in ("acc_cil", "acc_til", "test_mse", "frac_newest")}
+
+    def cell(k, method, stage, col):
+        a = wide[k][(wide[k]["method"] == method) & (wide[k]["stage"] == stage)]
+        assert len(a) == n, (k, method, stage, len(a))
+        return a[col]
+
+    md += ["## Accuracy after each task", "",
+           f"Mean ± SEM over the {n} sequences. Class-incremental (CIL): argmax over the outputs "
+           "of all tasks seen so far. Task-incremental (TIL): argmax over the task's own five "
+           "outputs. Earlier tasks: mean over all tasks learned before the current one.", ""]
+    for s in stages[1:]:
+        md += [f"**After task {s}**", "",
+               "| chain | CIL task 1 | CIL earlier | CIL current | TIL task 1 | TIL earlier | "
+               "TIL current |", "|---|---|---|---|---|---|---|"]
+        for label, _, m in chains:
+            md.append(f"| {label} | " + " | ".join(
+                fmt(cell(k, m, s, c)) for k, _ in KINDS for c in ("task1", "past", "current"))
+                + " |")
+        md.append("")
+
+    # five-task average after the last task
+    last = acc[acc["stage"] == T]
+    avg = last.groupby(["seq_name", "method"])[["acc_cil", "acc_til"]].mean()
+    md += [f"**Average over the five tasks after task {T}**", "",
+           "| chain | CIL | TIL |", "|---|---|---|"]
+    for label, _, m in chains:
+        a = avg.xs(m, level="method")
+        md.append(f"| {label} | {fmt(a['acc_cil'])} | {fmt(a['acc_til'])} |")
+    md.append("")
+
+    # test loss
+    md += ["## Test loss after each task", "",
+           "MSE between the softmax over all 25 outputs and the one-hot target, mean over "
+           "samples and outputs (so 1/5 of the shared-head scale for the same per-sample "
+           "squared error).", ""]
+    for s in stages[1:]:
+        md += [f"**After task {s}**", "", "| chain | task 1 | earlier | current |",
+               "|---|---|---|---|"]
+        for label, _, m in chains:
+            md.append(f"| {label} | " + " | ".join(
+                fmt(cell("test_mse", m, s, c), 4) for c in ("task1", "past", "current")) + " |")
+        md.append("")
+
+    # ---- collapse onto the newest task ----
+    md += ["## Earlier-task test images predicted as a class of the task just learned", "",
+           "Fraction of the test images of earlier tasks whose class-incremental prediction "
+           "(argmax over all seen outputs) is one of the five classes of the task just "
+           "learned; 1 means every earlier-task image is assigned to the newest task. Mean ± "
+           "SEM over sequences; 'earlier' is the mean over all earlier tasks.", ""]
+    for col, name in (("task1", "Task-1 images"), ("past", "All earlier tasks")):
+        md += [f"**{name}**", "",
+               "| chain | " + " | ".join(f"after task {s}" for s in stages[1:]) + " |",
+               "|---|" + "---|" * (len(stages) - 1)]
+        for label, _, m in chains:
+            md.append(f"| {label} | " + " | ".join(
+                fmt(cell("frac_newest", m, s, col)) for s in stages[1:]) + " |")
+        md.append("")
+    # where the earlier-task errors go after the last task
+    e = last[last["eval_task"] < T].copy()
+    e["err"] = 1.0 - e["acc_cil"]
+    g = e.groupby(["seq_name", "method"])[["err", "frac_newest", "acc_til"]].mean()
+    md += [f"**Earlier tasks after task {T}: error and where it goes**", "",
+           "| chain | CIL error | predicted as newest task | error not to the newest task | "
+           "TIL error | sequences with newest-task fraction > 0.9 |", "|---|---|---|---|---|---|"]
+    for label, _, m in chains:
+        a = g.xs(m, level="method")
+        md.append(f"| {label} | {fmt(a['err'])} | {fmt(a['frac_newest'])} | "
+                  f"{fmt(a['err'] - a['frac_newest'])} | {fmt(1 - a['acc_til'])} | "
+                  f"{int((a['frac_newest'] > 0.9).sum())}/{n} |")
+    md.append("")
+
+    # ---- paired comparisons ----
+    md += ["## Paired comparisons", "",
+           f"First chain minus second, paired over the {n} sequences: mean ± SEM and the number "
+           "of sequences in which the difference is positive / negative / zero.", ""]
+    for a, b in PAIRS:
+        if a not in label_of or b not in label_of:
+            continue
+        md += [f"**{label_of[a]} − {label_of[b]}**", "",
+               "| after task | CIL task 1 | CIL earlier | CIL current | TIL task 1 | "
+               "TIL earlier | TIL current |", "|---|---|---|---|---|---|---|"]
+        for s in stages[1:]:
+            cells = []
+            for k, _ in KINDS:
+                w = wide[k][wide[k]["stage"] == s].set_index(["seq_name", "method"])
+                for c in ("task1", "past", "current"):
+                    d = w[c].xs(a, level="method") - w[c].xs(b, level="method")
+                    cells.append(f"{fmt(d)} ({signs(d)})")
+            md.append(f"| {s} | " + " | ".join(cells) + " |")
+        d = avg.xs(a, level="method") - avg.xs(b, level="method")
+        md += ["", f"Five-task average after task {T}: CIL {fmt(d['acc_cil'])} "
+               f"({signs(d['acc_cil'])}), TIL {fmt(d['acc_til'])} ({signs(d['acc_til'])}).", ""]
+
+    # ---- training subsets and projection ----
+    sub = acc[acc["stage"] > 1].drop_duplicates(KEYS[:3])
+    g = sub.groupby(["method", "stage"])["min_class_selected"].agg(["mean", "min"])
+    n_sel = int(sub["n_selected"].iloc[0])
+    md += ["## Training subsets", "",
+           f"Smallest class among the {n_sel} selected images ({n_sel // C} if balanced): mean "
+           "over sequences, lowest in brackets.", "",
+           "| chain | " + " | ".join(f"task {s}" for s in stages[1:]) + " |",
+           "|---|" + "---|" * (len(stages) - 1)]
+    for label, _, m in chains:
+        md.append(f"| {label} | " + " | ".join(
+            f"{g.loc[(m, s), 'mean']:.0f} ({g.loc[(m, s), 'min']:.0f})" for s in stages[1:]) + " |")
+    md.append("")
+    gk = (acc_b[acc_b["stage"] > 1].drop_duplicates(KEYS[:3])
+          .groupby(["method", "stage"])["grad_kept"].mean().unstack("stage"))
+    md += ["Share of the squared gradient norm of the projected weights left after projection "
+           "(pooled over the steps of a stage, mean over sequences):", "",
+           "| chain | " + " | ".join(f"task {s}" for s in gk.columns) + " |",
+           "|---|" + "---|" * len(gk.columns)]
+    md += [f"| {label_of.get(m, m)} | " + " | ".join(f"{v:.3f}" for v in row) + " |"
+           for m, row in zip(gk.index, gk.values)]
+    md.append("")
+    rank_f = sib(args.cil_proj, "_rank.csv")
+    if rank_f.exists():
+        rk = pd.read_csv(rank_f)
+        rk["fill"] = rk["rank"] / rk["in_dim"]
+        rk["kind"] = np.where(rk["layer"] == "head", "readout", "backbone linear layers")
+        r = rk.groupby(["method", "kind", "stage"])["fill"].mean().unstack("stage")
+        md += ["Stored rank / input dimension (mean over layers and sequences):", "",
+               "| chain | layers | " + " | ".join(f"after task {s}" for s in r.columns) + " |",
+               "|---|---|" + "---|" * len(r.columns)]
+        md += [f"| {label_of.get(m, m)} | {k} | " + " | ".join(f"{v:.2f}" for v in row) + " |"
+               for (m, k), row in zip(r.index, r.values)]
+        md.append("")
+
+    # ---- shared head, same sequences ----
+    sh = pd.concat([pd.read_csv(args.shared), pd.read_csv(args.shared_proj)], ignore_index=True)
+    sh = sh[sh["seq_name"].isin(seqs) & sh["method"].isin(label_of)]
+    ws = per_stage(sh, "acc")
+    md += ["## Shared head, same sequences", "",
+           f"The same {n} sequences with the shared five-output head (tracked CSVs for random, "
+           "novelty and residual; results/nonlinear/proj_full for the GPM chains). With a "
+           "shared head there is one accuracy: argmax over the five outputs. The class-mode "
+           "columns are repeated for comparison.", ""]
+    for s in stages[1:]:
+        md += [f"**After task {s}**", "",
+               "| chain | shared task 1 | shared earlier | shared current | CIL task 1 | "
+               "CIL earlier | CIL current | TIL task 1 | TIL earlier | TIL current |",
+               "|---|---|---|---|---|---|---|---|---|---|"]
+        for label, _, m in chains:
+            a = ws[(ws["method"] == m) & (ws["stage"] == s)]
+            assert len(a) == n, (m, s, len(a))
+            md.append(f"| {label} | " + " | ".join(
+                [fmt(a[c]) for c in ("task1", "past", "current")]
+                + [fmt(cell(k, m, s, c)) for k, _ in KINDS for c in ("task1", "past", "current")])
+                + " |")
+        md.append("")
+    avg_s = sh[sh["stage"] == T].groupby(["seq_name", "method"])["acc"].mean()
+    md += [f"**Average over the five tasks after task {T}**", "",
+           "| chain | shared head | CIL | TIL | TIL − shared (better/worse/equal) |",
+           "|---|---|---|---|---|"]
+    for label, _, m in chains:
+        a, b = avg.xs(m, level="method"), avg_s.xs(m, level="method")
+        d = a["acc_til"] - b
+        md.append(f"| {label} | {fmt(b)} | {fmt(a['acc_cil'])} | {fmt(a['acc_til'])} | "
+                  f"{fmt(d)} ({signs(d)}) |")
+    md.append("")
+
+    f = out_dir / f"{args.prefix}_tables.md"
+    f.write_text("\n".join(md) + "\n")
+    print(f"wrote {f}")
+    print("\n".join(md))
+
+
+if __name__ == "__main__":
+    main()
