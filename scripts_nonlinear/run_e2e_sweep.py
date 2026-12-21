@@ -133,13 +133,17 @@ def accuracy(net, X, y) -> float:
     return float((pred == y).float().mean())
 
 
-def train(net, X, Y, epochs, args, gen, eval_sets, grad_hook=None):
+def train(net, X, Y, epochs, args, gen, eval_sets, grad_hook=None, epoch_eval=None):
     """SGD on MSE(softmax, one-hot). Returns per-epoch history rows.
 
     ``grad_hook``, if given, is called as grad_hook(net) after every backward
     pass and before the optimiser step, so it can modify the gradients in
     place (run_e2e_multitask_proj.py projects them). Parameters with
-    requires_grad=False get no gradient and are left unchanged by the step."""
+    requires_grad=False get no gradient and are left unchanged by the step.
+
+    ``epoch_eval``, if given, is called as epoch_eval(net) after every epoch
+    and its dict replaces the two default test accuracies in the history row
+    (the class-incremental runs record their own accuracies this way)."""
     groups = [{"params": net.head.parameters(), "lr": args.head_lr}]
     if net.backbone is not None:
         groups.append({"params": net.backbone.parameters(), "lr": args.lr})
@@ -161,6 +165,9 @@ def train(net, X, Y, epochs, args, gen, eval_sets, grad_hook=None):
                 grad_hook(net)
             opt.step()
             tot += loss.item() * len(idx)
+        if epoch_eval is not None:
+            hist.append({"train_loss": tot / n, **epoch_eval(net)})
+            continue
         hist.append({
             "train_loss": tot / n,
             "test_acc_task1": accuracy(net, *eval_sets["task1"]),

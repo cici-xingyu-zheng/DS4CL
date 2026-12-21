@@ -28,6 +28,23 @@ the pool over which they are ranked differs. ``random_bal`` is the matching
 baseline: a random subset with exactly that number per class (plain ``random``
 has it only on average).
 
+``--head class`` runs the same experiment class-incrementally: the readout
+has one output per class of the whole sequence (n_tasks x classes_per_task,
+allocated from the start), task t uses outputs C(t-1) .. Ct-1, and the targets
+are one-hot over all outputs, so the outputs of the other tasks have target
+zero. The loss is still the squared error of the softmax output (over all
+outputs). The residual score is that squared error per sample; the novelty
+score is unchanged. Two accuracies are recorded for every task learned so far:
+  class-incremental (acc_cil)  argmax over the outputs of all tasks seen so far
+  task-incremental (acc_til)   argmax over the task's own outputs
+together with frac_newest, the fraction of an earlier task's test images whose
+class-incremental prediction is a class of the task just learned, and test_mse
+(softmax over all outputs against the one-hot target, mean over samples and
+outputs). The per-epoch file has test_cil_* / test_til_* for task 1 and the
+task being trained, and frac_newest_task1. During task 1 the "current" columns
+describe task 2 before it is trained, with its outputs counted as seen.
+``--head shared`` (default) is the original experiment, unchanged.
+
 Sequence i starts with the two tasks of task pair i of run_e2e_sweep.py, so
 stage 2 repeats that experiment; the remaining tasks are drawn from the other
 classes.
@@ -121,6 +138,44 @@ def make_sequences(n_seqs: int, n_tasks: int, classes_per_task: int, pair_seed: 
     return seqs
 
 
+def class_targets(sets, C, n_out):
+    """Training sets (X, y, Y) with Y one-hot over all ``n_out`` outputs, task
+    t (from 0) using outputs C t .. C t + C - 1. y stays the local label."""
+    return [(X, y, F.one_hot(y + C * t, n_out).float()) for t, (X, y, _) in enumerate(sets)]
+
+
+@torch.no_grad()
+def class_metrics(net, X, y, task, n_seen, C) -> dict:
+    """Class-mode test metrics of task ``task`` (from 0; local labels y) when
+    the outputs of the first ``n_seen`` tasks count as seen."""
+    net.eval()
+    logits = batched(net, X)
+    pred = logits[:, :C * n_seen].argmax(1)
+    own = logits[:, C * task:C * (task + 1)].argmax(1)
+    newest = n_seen - 1
+    target = F.one_hot(y + C * task, logits.shape[1]).float()
+    return {"acc_cil": float((pred == y + C * task).float().mean()),
+            "acc_til": float((own == y).float().mean()),
+            "frac_newest": (float((pred // C == newest).float().mean())
+                            if newest != task else float("nan")),
+            "test_mse": float(F.mse_loss(torch.softmax(logits, dim=1), target))}
+
+
+def class_epoch_eval(test_sets, stage, C):
+    """epoch_eval for train() in class mode while task ``stage`` (from 1) is
+    trained: both accuracies on task 1 and on the current task. During task 1
+    the current task is task 2, with its outputs counted as seen."""
+    cur = max(stage, 2)
+
+    def fn(net):
+        a = class_metrics(net, *test_sets[0], 0, stage, C)
+        b = class_metrics(net, *test_sets[cur - 1], cur - 1, cur, C)
+        return {"test_cil_task1": a["acc_cil"], "test_til_task1": a["acc_til"],
+                "test_cil_current": b["acc_cil"], "test_til_current": b["acc_til"],
+                "frac_newest_task1": a["frac_newest"]}
+    return fn
+
+
 def past_basis(bases):
     """Orthonormal basis [D, r] of the span of the stored task subspaces."""
     if len(bases) == 1:
@@ -202,6 +257,9 @@ def parse_args():
     p.add_argument("--batch-size", type=int, default=32)
     p.add_argument("--epochs-task1", type=int, default=5)
     p.add_argument("--epochs-later", type=int, default=15, help="epochs per task after task 1")
+    p.add_argument("--head", choices=["shared", "class"], default="shared",
+                   help="shared: one set of outputs reused by every task; class: one "
+                        "output per class of the sequence (class-incremental)")
     p.add_argument("--diagnostics", action="store_true",
                    help="also record weight / feature change and readout accuracies "
                         "({stem}_drift.csv) and save features and readouts per sequence "
@@ -211,6 +269,9 @@ def parse_args():
 
 def main():
     args = parse_args()
+    cil = args.head == "class"
+    if cil and args.diagnostics:
+        raise SystemExit("--diagnostics is not implemented for --head class")
     import timm
     from torchvision import datasets
 
@@ -236,7 +297,11 @@ def main():
     meta = {"seed": args.seed, "budget": args.budget, "lr": args.lr, "head_lr": args.head_lr,
             "batch_size": args.batch_size, "epochs_task1": args.epochs_task1,
             "epochs_later": args.epochs_later, "pca_rank": args.pca_rank}
-    log(f"sequences={len(seqs)} tasks={T} budget={args.budget} methods={args.methods} "
+    n_out = C * T if cil else C
+    acc_key = "acc_cil" if cil else "acc"
+    if cil:
+        meta["head"] = "class"
+    log(f"sequences={len(seqs)} tasks={T} head={args.head} budget={args.budget} methods={args.methods} "
         f"lr={args.lr} head_lr={args.head_lr} bs={args.batch_size} "
         f"epochs={args.epochs_task1}+{args.epochs_later}/task")
 
@@ -253,7 +318,9 @@ def main():
         test_sets = [task_subset(te_x, te_y, t, device)[:2] for t in tasks]    # X, y
 
         backbone.load_state_dict(pretrained)
-        net = Net(backbone, feat_dim, C).to(device)
+        net = Net(backbone, feat_dim, n_out).to(device)
+        if cil:
+            train_sets = class_targets(train_sets, C, n_out)
 
         def features(X):
             net.eval()
@@ -270,12 +337,21 @@ def main():
         def stage_rows(method, stage, n_sel, min_class):
             """Accuracy on every task learned so far. n_selected and
             min_class_selected describe the training set of this stage."""
+            if cil:
+                return [{"seq_name": seq["name"], "method": method, "stage": stage,
+                         "eval_task": j + 1, **class_metrics(net, *test_sets[j], j, stage, C),
+                         "n_selected": n_sel, "min_class_selected": min_class, **meta}
+                        for j in range(stage)]
             return [{"seq_name": seq["name"], "method": method, "stage": stage,
                      "eval_task": j + 1, "acc": accuracy(net, *test_sets[j]),
                      "n_selected": n_sel, "min_class_selected": min_class, **meta}
                     for j in range(stage)]
 
         def epoch_rows(method, stage, hist, first_epoch):
+            if cil:
+                return [{"seq_name": seq["name"], "method": method, "stage": stage,
+                         "epoch": e + 1, "global_epoch_idx": first_epoch + e, **h, **meta}
+                        for e, h in enumerate(hist)]
             return [{"seq_name": seq["name"], "method": method, "stage": stage,
                      "epoch": e + 1, "global_epoch_idx": first_epoch + e,
                      "train_loss": h["train_loss"], "test_acc_task1": h["test_acc_task1"],
@@ -285,7 +361,8 @@ def main():
         # ---- Task 1 (shared by all methods) ----
         X1, _, Y1 = train_sets[0]
         hist1 = train(net, X1, Y1, args.epochs_task1, args, gen,
-                      {"task1": test_sets[0], "task2": test_sets[1]})
+                      {"task1": test_sets[0], "task2": test_sets[1]},
+                      epoch_eval=class_epoch_eval(test_sets, 1, C) if cil else None)
         state1 = {k: v.clone() for k, v in net.state_dict().items()}
         F1 = features(X1).cpu()
         rho_a, _, V1, _ = estimate_rho_a(F1, features(train_sets[1][0]).cpu(), args.pca_rank)
@@ -344,7 +421,8 @@ def main():
                 counts = torch.bincount(y[idx], minlength=C)
                 hist = train(net, X[idx], Y[idx], args.epochs_later, args,
                              torch.Generator().manual_seed(step_seed),
-                             {"task1": test_sets[0], "task2": test_sets[stage - 1]})
+                             {"task1": test_sets[0], "task2": test_sets[stage - 1]},
+                             epoch_eval=class_epoch_eval(test_sets, stage, C) if cil else None)
                 acc_rows += stage_rows(method, stage, len(idx), int(counts.min()))
                 ep_rows += epoch_rows(method, stage, hist,
                                       args.epochs_task1 + (stage - 2) * args.epochs_later + 1)
@@ -389,7 +467,7 @@ def main():
                     art["scores"][method][stage] = score
                     art["selected"][method][stage] = idx.cpu()
                     state_prev = {k: v.clone() for k, v in cur_state.items()}
-            final = [r["acc"] for r in acc_rows if r["method"] == method and r["stage"] == T]
+            final = [r[acc_key] for r in acc_rows if r["method"] == method and r["stage"] == T]
             summary.append(f"{method}: t1={final[0]:.3f} past={np.mean(final[:-1]):.3f} "
                            f"cur={final[-1]:.3f}")
 

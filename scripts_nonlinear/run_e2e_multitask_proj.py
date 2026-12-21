@@ -45,6 +45,12 @@ gradient is removed before every optimiser step:
               rank --pca-rank PCA of all training features of each learned
               task. Each gpm basis is built from the selected subset.
 
+``--head class`` is the class-incremental setting of run_e2e_multitask.py
+(one output per class of the sequence, targets one-hot over all outputs); the
+main and per-epoch files then have that script's class-mode columns, plus
+grad_kept. The projection and the frozen parameters are the same; the frozen
+readout bias then includes the outputs of tasks not yet seen.
+
 Chains are named on the command line (``--chains``). ``--reuse`` names the
 main CSV of an earlier run of this script: a chain of a sequence that is in it
 is copied from there instead of being trained, provided the task-1 training
@@ -93,7 +99,8 @@ from src.subspace import compute_pca, estimate_rho_a
 from src.scores import compute_novelty_norms
 from src.selection import select_random, select_topk
 from run_e2e_sweep import Net, pick_device, amp, batched, accuracy, train, task_subset
-from run_e2e_multitask import make_sequences, past_basis, header
+from run_e2e_multitask import (make_sequences, past_basis, header, class_targets,
+                               class_metrics, class_epoch_eval)
 
 TASK1_MARKER = "__task1__"
 
@@ -315,6 +322,8 @@ def parse_args():
     p.add_argument("--batch-size", type=int, default=32)
     p.add_argument("--epochs-task1", type=int, default=5)
     p.add_argument("--epochs-later", type=int, default=15)
+    p.add_argument("--head", choices=["shared", "class"], default="shared",
+                   help="shared: outputs reused by every task; class: class-incremental")
     p.add_argument("--checks", action="store_true",
                    help="run the correctness checks instead of the sweep")
     return p.parse_args()
@@ -322,6 +331,9 @@ def parse_args():
 
 def main():
     args = parse_args()
+    cil = args.head == "class"
+    if cil and args.checks:
+        raise SystemExit("--checks is written for --head shared")
     import timm
     from torchvision import datasets
 
@@ -357,7 +369,11 @@ def main():
             "batch_size": args.batch_size, "epochs_task1": args.epochs_task1,
             "epochs_later": args.epochs_later, "pca_rank": args.pca_rank,
             "gpm_images": args.gpm_images, "gpm_max_vectors": args.gpm_max_vectors}
-    log(f"sequences={len(seqs)} tasks={T} budget={args.budget} chains={[c.name for c in chains]} "
+    n_out = C * T if cil else C
+    acc_key = "acc_cil" if cil else "acc"
+    if cil:
+        meta["head"] = "class"
+    log(f"sequences={len(seqs)} tasks={T} head={args.head} budget={args.budget} chains={[c.name for c in chains]} "
         f"lr={args.lr} head_lr={args.head_lr} bs={args.batch_size} "
         f"epochs={args.epochs_task1}+{args.epochs_later}/task")
 
@@ -374,7 +390,9 @@ def main():
         test_sets = [task_subset(te_x, te_y, t, device)[:2] for t in tasks]    # X, y
 
         backbone.load_state_dict(pretrained)
-        net = Net(backbone, feat_dim, C).to(device)
+        net = Net(backbone, feat_dim, n_out).to(device)
+        if cil:
+            train_sets = class_targets(train_sets, C, n_out)
         set_trainable(net)
 
         def features(X):
@@ -384,14 +402,22 @@ def main():
         def stage_rows(method, stage, n_sel, min_class, grad_kept):
             rows = []
             for j in range(stage):
-                acc, mse = test_metrics(net, *test_sets[j], C)
+                if cil:
+                    res = class_metrics(net, *test_sets[j], j, stage, C)
+                else:
+                    acc, mse = test_metrics(net, *test_sets[j], C)
+                    res = {"acc": acc, "test_mse": mse}
                 rows.append({"seq_name": seq["name"], "method": method, "stage": stage,
-                             "eval_task": j + 1, "acc": acc, "test_mse": mse,
+                             "eval_task": j + 1, **res,
                              "n_selected": n_sel, "min_class_selected": min_class,
                              "grad_kept": grad_kept, **meta})
             return rows
 
         def epoch_rows(method, stage, hist, first_epoch):
+            if cil:
+                return [{"seq_name": seq["name"], "method": method, "stage": stage,
+                         "epoch": e + 1, "global_epoch_idx": first_epoch + e, **h, **meta}
+                        for e, h in enumerate(hist)]
             return [{"seq_name": seq["name"], "method": method, "stage": stage,
                      "epoch": e + 1, "global_epoch_idx": first_epoch + e,
                      "train_loss": h["train_loss"], "test_acc_task1": h["test_acc_task1"],
@@ -401,7 +427,8 @@ def main():
         # ---- Task 1: the same calls, in the same order, as run_e2e_multitask.py ----
         X1, _, Y1 = train_sets[0]
         hist1 = train(net, X1, Y1, args.epochs_task1, args, gen,
-                      {"task1": test_sets[0], "task2": test_sets[1]})
+                      {"task1": test_sets[0], "task2": test_sets[1]},
+                      epoch_eval=class_epoch_eval(test_sets, 1, C) if cil else None)
         state1 = {k: v.clone() for k, v in net.state_dict().items()}
         F1 = features(X1).cpu()
         rho_a, _, V1, _ = estimate_rho_a(F1, features(train_sets[1][0]).cpu(), args.pca_rank)
@@ -430,7 +457,9 @@ def main():
         if reuse is not None:
             old1 = reuse["epoch"][(reuse["epoch"]["seq_name"] == seq["name"])
                                   & (reuse["epoch"]["method"] == TASK1_MARKER)]
-            cols = ["train_loss", "test_acc_task1", "test_acc_current"]
+            cols = (["train_loss", "test_cil_task1", "test_til_task1", "test_cil_current",
+                     "test_til_current"] if cil
+                    else ["train_loss", "test_acc_task1", "test_acc_current"])
             same = len(old1) == len(ep_rows) and np.array_equal(
                 old1[cols].to_numpy(), pd.DataFrame(ep_rows)[cols].to_numpy())
             have = set(reuse["acc"][reuse["acc"]["seq_name"] == seq["name"]]["method"])
@@ -454,9 +483,9 @@ def main():
                     rows += d[(d["seq_name"] == seq["name"])
                               & (d["method"] == method)].to_dict("records")
                 final = [r for r in acc_rows if r["method"] == method and r["stage"] == T]
-                summary.append(f"{method} (copied): t1={final[0]['acc']:.3f} "
-                               f"past={np.mean([r['acc'] for r in final[:-1]]):.3f} "
-                               f"cur={final[-1]['acc']:.3f}")
+                summary.append(f"{method} (copied): t1={final[0][acc_key]:.3f} "
+                               f"past={np.mean([r[acc_key] for r in final[:-1]]):.3f} "
+                               f"cur={final[-1][acc_key]:.3f}")
                 continue
             net.load_state_dict(state1)
             # stage 1 is identical for every chain
@@ -518,7 +547,8 @@ def main():
                 hist = train(net, Xs, Ys, args.epochs_later, args,
                              torch.Generator().manual_seed(step_seed),
                              {"task1": test_sets[0], "task2": test_sets[stage - 1]},
-                             grad_hook=hook if hook.items else None)
+                             grad_hook=hook if hook.items else None,
+                             epoch_eval=class_epoch_eval(test_sets, stage, C) if cil else None)
                 acc_rows += stage_rows(method, stage, len(Xs), int(counts.min()),
                                        hook.kept_fraction())
                 ep_rows += epoch_rows(method, stage, hist,
@@ -537,9 +567,9 @@ def main():
                         torch.Generator().manual_seed(args.seed + 1000 + stage)), stage)
             set_trainable(net)
             final = [r for r in acc_rows if r["method"] == method and r["stage"] == T]
-            summary.append(f"{method}: t1={final[0]['acc']:.3f} "
-                           f"past={np.mean([r['acc'] for r in final[:-1]]):.3f} "
-                           f"cur={final[-1]['acc']:.3f}")
+            summary.append(f"{method}: t1={final[0][acc_key]:.3f} "
+                           f"past={np.mean([r[acc_key] for r in final[:-1]]):.3f} "
+                           f"cur={final[-1][acc_key]:.3f}")
 
         for r in acc_rows + ep_rows:
             r["rho_a_12"] = rho_a
