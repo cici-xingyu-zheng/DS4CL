@@ -261,9 +261,9 @@ def supp_single(d, col, rule, rlab, nb, min_count, band, ref, out, scale_min=Non
 
 # Paper panels: output name in figs_paper/ and the options that select the data.
 # PANEL_COMMON is the protocol shared by all of them (G_rel, mean over
-# u in [0.4, 0.6], rho_b / sqrt(0.5), cells under 5 pairs left blank).
+# u in [0.4, 0.6], rho_b / sqrt(0.5), cells under 10 pairs left blank).
 PANEL_COMMON = ["--gap", "grel", "--mean-u-lo", "0.4", "--rho-b-alpha", "0.5",
-                "--draw-min-count", "5", "--min-count", "5"]
+                "--draw-min-count", "10", "--min-count", "10"]
 PANELS = {
     "5b": ("fig5b_cub_reweight",
            ["--only", "cub", "--parts", "reweight", "--csv-tag", "cub", "_k8", "--cub-bins", "6"]),
