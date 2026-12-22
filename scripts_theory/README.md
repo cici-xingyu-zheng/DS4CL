@@ -15,6 +15,8 @@ python scripts_theory/fig3c_gap_vs_budget.py
 ```
 
 Pass a directory as the first argument to write the figures there instead.
+`fig3c_gap_vs_budget.py` also writes its numerics to `results/fig3c_G/`, which
+is not tracked.
 
 All simulations use the linear teacher-student model: latent
 $`s \sim \mathcal N(0, I_{N_s})`$, features $`x = A_\mu s \in \mathbb R^{N_x}`$,

@@ -2,7 +2,8 @@
 
 Code for [arXiv:2612.21719](https://arxiv.org/abs/2612.21719). This repository
 reproduces every scripted figure of the paper: the theory and simulation panels,
-and the CIFAR-100, CUB-200 and AwA2 experiments, linear and nonlinear.
+and the CIFAR-100, CUB-200 and AwA2 experiments, linear and nonlinear. The
+figures correspond to the forthcoming second arXiv version.
 
 ```bibtex
 @article{zheng2026dataselection,

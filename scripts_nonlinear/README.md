@@ -15,7 +15,7 @@ between the softmax output and the one-hot target, with hard top-$`k`$ selection
 of the incoming task's samples. The task pairs are the first 30 of the 50 pairs
 there and are read from `scripts_nonlinear/tasks/task_pairs.json`; the 30
 five-task sequences extend them with three more tasks and are read from
-`tasks/task_sequences.json`.
+`scripts_nonlinear/tasks/task_sequences.json`.
 
 Scores are computed from the model trained on the earlier tasks and held fixed
 while the next task is trained. By default they are the normalised scores of
