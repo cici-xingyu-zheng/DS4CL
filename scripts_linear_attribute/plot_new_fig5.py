@@ -280,6 +280,20 @@ PANELS = {
              "--coords", "awa2", "sweep"]),
 }
 
+# The solve that writes each panel's CSV, named when that CSV is missing. $CUB and $AWA
+# are the option sets defined under "Solves" in scripts_linear_attribute/README.md.
+_ATTR8 = "--attr-indices 53 73 75 18 36 74 45 19"
+PANEL_SOLVE = {
+    "5b": "PYTHONHASHSEED=0 python scripts_linear_attribute/run_matched_eps2_cub.py $CUB",
+    "5c": f"python scripts_linear_attribute/run_awa2_panel.py $AWA {_ATTR8}",
+    "17": f"python scripts_linear_attribute/run_awa2_panel.py $AWA {_ATTR8} "
+          "--hardsel-budgets 0.3 0.5 0.7",
+    "18a": "PYTHONHASHSEED=0 python scripts_linear_attribute/run_matched_eps2_cub.py $CUB "
+           "--output-dim 15",
+    "18b": "python scripts_linear_attribute/run_awa2_panel.py $AWA --attr-indices $(seq 0 84) "
+           "--der-grades 21 43 64 85",
+}
+
 
 def main():
     p = argparse.ArgumentParser()
@@ -399,6 +413,16 @@ def main():
         sub_n = next((int(n) for k, n in a.subsample if k == key), None)
 
         rw = os.path.join(a.results, cfg["reweight"])
+        if panel_name:
+            # a paper panel is one file from one CSV: fail loudly if that CSV is absent
+            for part in a.parts:
+                need = os.path.join(a.results, cfg[part])
+                if not os.path.exists(need):
+                    sys.exit(f"plot_new_fig5.py --panel {a.panel}: missing {need}\n"
+                             f"Make it first with:\n"
+                             f"    {PANEL_SOLVE[a.panel]} --output {need}\n"
+                             f"($CUB and $AWA are defined under \"Solves\" in "
+                             f"scripts_linear_attribute/README.md)")
         if "reweight" in a.parts and os.path.exists(rw):
             d = load(rw, cfg, a.u_lo, a.u_hi, a.mean_u_lo)
             if sub_n:
