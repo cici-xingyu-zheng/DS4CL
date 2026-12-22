@@ -30,6 +30,7 @@ Outputs:
 Usage (repo root):  python scripts_linear_cifar/run_5task_cifar_x1scale.py      (~1-2 min)
 """
 
+import argparse
 import os
 import sys
 import time
@@ -226,6 +227,9 @@ def figure(S1):
 
 
 def main():
+    # no options; parsed before any input is read so that --help works without the results
+    argparse.ArgumentParser(description=__doc__,
+                            formatter_class=argparse.RawDescriptionHelpFormatter).parse_args()
     d1, LU, names = compute()
     fig4b_u(LU, names)
     d2 = load_x2()
