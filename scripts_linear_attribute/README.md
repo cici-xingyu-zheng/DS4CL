@@ -26,7 +26,7 @@ the result CSVs record it as `pca_rank` and `score_rank`). $`\hat\rho_a`$,
 $`\hat\rho_b`$, the solve and $`G_{\rm rel}`$ are defined as in the
 [CIFAR-100 README](../scripts_linear_cifar/README.md). The heatmaps show
 $`G_{\rm rel}`$ averaged over $`u \in [0.4, 0.6]`$ on a 6 x 6 grid; cells with
-fewer than 10 pairs are left blank with the pair count in grey, and the colour
+fewer than 5 pairs are left blank with the pair count in grey, and the colour
 scale is set by the displayed cells.
 
 ## Data
@@ -123,13 +123,13 @@ python scripts_linear_attribute/plot_new_fig5.py --panel 18a
 python scripts_linear_attribute/plot_new_fig5.py --panel 18b
 # Fig. 19
 python scripts_linear_attribute/plot_colmix_levels.py --input results/attribute/awa2_reweight_k85.csv \
-    --rho-b-alpha 0.5 --short-titles --min-count 10
+    --rho-b-alpha 0.5 --short-titles --min-count 5
 ```
 
 `--panel` selects the CSV and the settings of that panel (`PANELS` in
 `plot_new_fig5.py`) and writes it under its figure name. All five share the
-protocol `--gap grel --mean-u-lo 0.4 --rho-b-alpha 0.5 --draw-min-count 10
---min-count 10`. The CUB-200 panels use `--cub-bins 6`; Figs. 5c and 17 use
+protocol `--gap grel --mean-u-lo 0.4 --rho-b-alpha 0.5 --draw-min-count 5
+--min-count 5`. The CUB-200 panels use `--cub-bins 6`; Figs. 5c and 17 use
 `--subsample awa2 3000`; the AwA2 panels bin on the sweep estimators
 (`--coords awa2 sweep`). Options given after `--panel` override the preset.
 
