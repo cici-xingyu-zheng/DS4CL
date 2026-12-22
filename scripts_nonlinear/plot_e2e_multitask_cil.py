@@ -13,7 +13,12 @@ the same sequences alongside. Writes to figs_testing/ by default:
                            current-task accuracy of both kinds; five-task
                            averages; the fraction of earlier-task test images
                            predicted as a class of the newest task; paired
-                           comparisons; the shared-head numbers.
+                           comparisons; the shared-head numbers; average
+                           accuracy after each stage, final accuracy per
+                           task and average forgetting.
+  cil_test_avg_cil.png     average accuracy over the tasks learned so far
+  cil_test_avg_til.png     against the number of tasks learned, one line per
+                           chain (dashed: shared head, same sequences)
 """
 
 import argparse
@@ -334,6 +339,102 @@ def main():
         md.append(f"| {label} | {fmt(b)} | {fmt(a['acc_cil'])} | {fmt(a['acc_til'])} | "
                   f"{fmt(d)} ({signs(d)}) |")
     md.append("")
+
+    # ---- average accuracy, final accuracy per task, forgetting ----
+    kinds = [("acc_cil", "CIL", acc), ("acc_til", "TIL", acc), ("acc", "shared head", sh)]
+    by_seq = lambda d, k: d.groupby(["seq_name", "method"])[k].mean()
+
+    def avg_after(d, k, s):          # mean over the s tasks learned so far, per sequence
+        return by_seq(d[d["stage"] == s], k)
+
+    def forgetting(d, k):            # tasks 1..T-1: accuracy when learned minus after task T
+        own = d[(d["eval_task"] == d["stage"]) & (d["stage"] < T)].set_index(
+            ["seq_name", "method", "eval_task"])[k]
+        end = d[(d["stage"] == T) & (d["eval_task"] < T)].set_index(
+            ["seq_name", "method", "eval_task"])[k]
+        return (own - end).groupby(["seq_name", "method"]).mean()
+
+    md += ["## Average accuracy, final accuracy per task and forgetting", "",
+           f"Mean ± SEM over the {n} sequences. Shared head: the same sequences with the "
+           "five-output head, where there is one accuracy. In class mode the "
+           "class-incremental accuracy of a task counts the outputs of all tasks seen at "
+           "the time of the evaluation.", "",
+           "**Average accuracy after each stage** (after task t: mean over the t tasks "
+           "learned so far)", "",
+           "| chain | accuracy | " + " | ".join(f"after task {s}" for s in stages) + " |",
+           "|---|---|" + "---|" * len(stages)]
+    for label, _, m in chains:
+        for k, kname, d in kinds:
+            md.append(f"| {label} | {kname} | " + " | ".join(
+                fmt(avg_after(d, k, s).xs(m, level="method")) for s in stages) + " |")
+    md.append("")
+    md += [f"**Final accuracy per task** (after task {T})", "",
+           "| chain | accuracy | " + " | ".join(f"task {j}" for j in stages) + " |",
+           "|---|---|" + "---|" * len(stages)]
+    for label, _, m in chains:
+        for k, kname, d in kinds:
+            e_ = d[(d["stage"] == T) & (d["method"] == m)]
+            md.append(f"| {label} | {kname} | " + " | ".join(
+                fmt(e_[e_["eval_task"] == j][k]) for j in stages) + " |")
+    md.append("")
+    md += [f"**Average forgetting after task {T}** (for each of tasks 1 to {T - 1}: accuracy "
+           f"right after it was learned minus accuracy after task {T}; mean over those tasks)",
+           "", "| chain | CIL | TIL | shared head |", "|---|---|---|---|"]
+    for label, _, m in chains:
+        md.append(f"| {label} | " + " | ".join(
+            fmt(forgetting(d, k).xs(m, level="method")) for k, _, d in kinds) + " |")
+    md.append("")
+    md += [f"**Paired differences on the five-task average after task {T}** (first chain "
+           "minus second; mean ± SEM; sequences positive / negative / zero)", "",
+           "| comparison | CIL | TIL | shared head |", "|---|---|---|---|"]
+    for a, b in PAIRS:
+        if a not in label_of or b not in label_of:
+            continue
+        cells = []
+        for k, _, d in kinds:
+            w = avg_after(d, k, T)
+            df_ = w.xs(a, level="method") - w.xs(b, level="method")
+            assert len(df_) == n and df_.notna().all()
+            cells.append(f"{fmt(df_)} ({signs(df_)})")
+        md.append(f"| {label_of[a]} − {label_of[b]} | " + " | ".join(cells) + " |")
+    md.append("")
+    md += ["**Paired differences on the average forgetting** (same layout; negative = less "
+           "forgetting)", "", "| comparison | CIL | TIL | shared head |", "|---|---|---|---|"]
+    for a, b in PAIRS:
+        if a not in label_of or b not in label_of:
+            continue
+        cells = []
+        for k, _, d in kinds:
+            w = forgetting(d, k)
+            df_ = w.xs(a, level="method") - w.xs(b, level="method")
+            cells.append(f"{fmt(df_)} ({signs(df_)})")
+        md.append(f"| {label_of[a]} − {label_of[b]} | " + " | ".join(cells) + " |")
+    md.append("")
+
+    # figures: average accuracy against the number of tasks learned
+    for k, key, name in (("acc_cil", "cil", "class-incremental"),
+                         ("acc_til", "til", "task-incremental")):
+        fig, ax = plt.subplots(figsize=(7.4, 5.2), constrained_layout=True)
+        for z, (label, color, m) in enumerate(chains):
+            for d, kk, ls, lw, lab in ((sh, "acc", ":", 1.3, None), (acc, k, "-", 2.0, label)):
+                ms = [mean_sem(avg_after(d, kk, s).xs(m, level="method")) for s in stages]
+                mu, se = np.array([v[0] for v in ms]), np.array([v[1] for v in ms])
+                if ls == "-":
+                    ax.fill_between(stages, mu - se, mu + se, color=color, alpha=0.18, lw=0)
+                ax.plot(stages, mu, ls, color=color, lw=lw, marker="o",
+                        markersize=5 if ls == "-" else 3, label=lab, zorder=3 + len(chains) - z)
+        ax.plot([], [], ":", color="0.3", lw=1.3, marker="o", markersize=3,
+                label="shared head (same chain)")
+        ax.set_xticks(stages)
+        ax.set_xlabel("Number of tasks learned")
+        ax.set_ylabel(f"Average {name} test accuracy\nover the tasks learned so far")
+        ax.set_ylim(0.55, 1.01)
+        ax.legend(loc="lower left", fontsize=10.5, frameon=True, facecolor="white",
+                  framealpha=0.9)
+        f = out_dir / f"{args.prefix}_avg_{key}.png"
+        fig.savefig(f, dpi=200, bbox_inches="tight")
+        plt.close(fig)
+        print(f"wrote {f}")
 
     f = out_dir / f"{args.prefix}_tables.md"
     f.write_text("\n".join(md) + "\n")
