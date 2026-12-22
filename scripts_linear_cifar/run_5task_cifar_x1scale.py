@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
-Sensitivity check: five-task linear CIFAR-100 with the uniform-reference
-regularization scaled by TASK-1 features instead of task-2 features.
+Fig. 13: five-task linear CIFAR-100 with the uniform-reference regularization
+scaled by TASK-1 features.
 
     lambda_unif = c * tr(X1^T X1)/D,  c in {10, 50}
 
@@ -17,7 +17,12 @@ reference lambda.
 Fig. 4b's u at stage 2 (settings_u.csv) is taken on the uniform monotone branch
 of results/reweight/lambda_sweep.csv.
 
-Outputs (the X2-based results are only read, never written):
+The figure draws only this X1-scaled reference: the novelty and residual gaps
+after each task, one column per c. For comparison, summary.csv also lists the
+matching X2-scaled settings of the main experiment (scale = X2), which are only
+read from results/five_task_cifar/matched.csv, never written or drawn.
+
+Outputs:
     results/five_task_cifar_x1scale/matched.csv, unif_ref.npz, settings_u.csv,
         summary.csv
     fig13_five_task_cifar.{pdf,png} in figs_paper/ and figs_all/  (Fig. 13)
@@ -191,9 +196,8 @@ def load_x2():
 # ---------------------------------------------------------------------
 # figure
 # ---------------------------------------------------------------------
-def figure(S1, S2):
+def figure(S1):
     st = np.arange(2, T + 1)
-    dx = 0.09
     with plt.style.context("default"), plt.rc_context(STYLE):
         fig, axs = plt.subplots(2, 2, figsize=(6.4, 4.7), sharex=True, sharey="row")
         for ci_, c in enumerate(C_LIST):
@@ -201,16 +205,12 @@ def figure(S1, S2):
                 ax = axs[r, ci_]
                 ax.axhline(0, color="0.75", lw=0.7, zorder=1)
                 for meth, key, mlab in METH:
-                    for S, off, filled, ls, tag in ((S1, -dx, True, ":", r"$X_1$-scaled"),
-                                                    (S2, +dx, False, "none", r"$X_2$-scaled (main)")):
-                        g = S[(S.setting == c) & (S.method == meth) & (S.metric == col)].sort_values("stage")
-                        m, h = YS * g["mean"].to_numpy(), YS * g["ci95_half"].to_numpy()
-                        ax.plot(st + off, m, linestyle=ls, color=COLORS[key], lw=LW, marker="o", ms=MS,
-                                mfc=COLORS[key] if filled else "white", mec=COLORS[key], mew=1.2,
-                                label=f"{mlab}, {tag}", zorder=3 if filled else 2)
-                        ax.errorbar(st + off, m, yerr=h, fmt="none", ecolor=COLORS[key],
-                                    elinewidth=ELW if filled else 1.2, alpha=1 if filled else 0.6,
-                                    capsize=0, zorder=3 if filled else 2)
+                    g = S1[(S1.setting == c) & (S1.method == meth) & (S1.metric == col)].sort_values("stage")
+                    m, h = YS * g["mean"].to_numpy(), YS * g["ci95_half"].to_numpy()
+                    ax.plot(st, m, linestyle=":", color=COLORS[key], lw=LW, marker="o", ms=MS,
+                            mfc=COLORS[key], mec=COLORS[key], mew=1.2, label=mlab, zorder=3)
+                    ax.errorbar(st, m, yerr=h, fmt="none", ecolor=COLORS[key], elinewidth=ELW,
+                                capsize=0, zorder=3)
                 ax.set_xticks(st)
                 ax.tick_params(labelleft=True)
                 ax.yaxis.set_major_locator(MaxNLocator(nbins=6, steps=[1, 2, 2.5, 5, 10]))
@@ -218,11 +218,9 @@ def figure(S1, S2):
             axs[0, ci_].set_title(("Weaker" if ci_ == 0 else "Stronger") +
                                   r" constraint, $c = %g$" % c, pad=4)
             axs[1, ci_].set_xlabel(r"After task $\mu$")
-        fig.tight_layout(rect=(0, 0, 1, 0.84), h_pad=0.8, w_pad=1.0)
-        fig.text(0.5, 1.0, r"Sensitivity: $\lambda_{\mathrm{unif}} = c\,\mathrm{tr}(X_1^\top X_1)/D$ vs "
-                 r"$c\,\mathrm{tr}(X_2^\top X_2)/D$", ha="center", va="top", fontsize=12.5)
+        fig.tight_layout(rect=(0, 0, 1, 0.93), h_pad=0.8, w_pad=1.0)
         h, l = axs[0, 0].get_legend_handles_labels()
-        fig.legend(h, l, loc="upper center", ncol=2, frameon=False, bbox_to_anchor=(0.5, 0.95),
+        fig.legend(h, l, loc="upper center", ncol=2, frameon=False, bbox_to_anchor=(0.5, 1.0),
                    fontsize=9, handlelength=2.2, columnspacing=1.4)
         save_both(fig, "fig13_five_task_cifar")
 
@@ -234,7 +232,7 @@ def main():
     S1 = summarize(d1, "c", C_LIST)
     S2 = summarize(d2, "c", C_LIST)
     pd.concat([S1.assign(scale="X1"), S2.assign(scale="X2")]).to_csv(os.path.join(OUT, "summary.csv"), index=False)
-    figure(S1, S2)
+    figure(S1)
 
 
 if __name__ == "__main__":
