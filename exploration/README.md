@@ -26,6 +26,10 @@ not over seeds.
   gradient of each layer's weight then has its components along the stored
   basis removed. A larger `eps` protects more directions and leaves less of the
   gradient. `gpm_0.95` means `eps = 0.95`; the runs here used 0.90 and 0.95.
+  After task 1 the GPM chains train only the weights of the linear layers and
+  freeze everything else (all biases, including the readout's, the
+  normalisation layers, the class token, the position embedding and the patch
+  embedding); `freeze_only` freezes the same parameters and projects nothing.
 
 - **Class-incremental head option** (`--head class` in `run_e2e_multitask.py`
   and `run_e2e_multitask_proj.py`). One output per class of the sequence, 25 in
