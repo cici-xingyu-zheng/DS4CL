@@ -216,7 +216,7 @@ def panel_fig(d, cols_spec, nb, min_count, band, suptitle, out, col_title, scale
             gi, gj = (0, i) if transpose else (i, j)
             # single column (the reweighting figures): the scalar is in the caption, not
             # the title. Several columns (budgets): the column must still be identified.
-            t = f"{rlab} $-$ {col_title}" if transpose else f"{rlab} $-$ {col_title}, {head}"
+            t = f"{rlab} vs {col_title}" if transpose else f"{rlab} vs {col_title}, {head}"
             if head_only and not transpose:
                 t = head         # rows are told apart by the title colour and the caption
             dec = BOUNDARY.get(rule, dict(line=True, band=True))
@@ -257,7 +257,7 @@ def supp_single(d, col, rule, rlab, nb, min_count, band, ref, out, scale_min=Non
                                count_fontsize=FS["count"], axis_label_fontsize=FS["axis"],
                                tick_fontsize=FS["tick"], legend_fontsize=FS["legend"])
     ax.set_box_aspect(1)
-    ax.set_title(f"{rlab} $-$ {ref}" + (f", {head}" if head else ""),
+    ax.set_title(f"{rlab} vs {ref}" + (f", {head}" if head else ""),
                  fontsize=SUPP_TITLE_FS, color="black")
     if ax.get_legend() is not None:
         ax.get_legend().remove()
