@@ -87,6 +87,52 @@ def select_random_per_class(
     return torch.cat(idx)
 
 
+def class_control_subsets(
+    scores: torch.Tensor,
+    labels: torch.Tensor,
+    budget: float,
+    seed: int,
+) -> Dict[str, torch.Tensor]:
+    """Five equal-size subsets for the paired two-task CIL experiment.
+
+    Inputs are CPU vectors from a balanced task. The matched control preserves
+    the global novelty subset's label at every position, so a common shuffle
+    gives identical minibatch labels while randomizing images within classes.
+    """
+    if scores.device.type != "cpu" or labels.device.type != "cpu":
+        raise ValueError("scores and labels must be on CPU")
+    if scores.ndim != 1 or labels.shape != scores.shape or not len(scores):
+        raise ValueError("scores and labels must be nonempty vectors of equal length")
+    if not torch.isfinite(scores).all() or not torch.isfinite(labels).all():
+        raise ValueError("scores and labels must be finite")
+    classes, counts = torch.unique(labels, return_counts=True)
+    if not (counts == counts[0]).all():
+        raise ValueError("class controls require equal input class sizes")
+    if not 0 < budget <= 1:
+        raise ValueError("budget must be in (0, 1]")
+    k = max(1, int(budget * len(labels)))
+    if k != len(classes) * max(1, int(budget * int(counts[0]))):
+        raise ValueError("budget gives different global and class-balanced subset sizes")
+
+    novelty = select_topk(scores, k)
+    target = labels[novelty]
+    matched = torch.empty_like(novelty)
+    rng = torch.Generator().manual_seed(seed)
+    for c in classes:
+        members = torch.nonzero(labels == c).flatten()
+        slots = torch.nonzero(target == c).flatten()
+        perm = torch.randperm(len(members), generator=rng)
+        matched[slots] = members[perm[:len(slots)]]
+
+    return {
+        "random": select_random(len(labels), k, seed),
+        "novelty": novelty,
+        "random_bal": select_random_per_class(labels, budget, seed),
+        "novelty_bal": select_topk_per_class(scores, labels, budget),
+        "random_matched": matched,
+    }
+
+
 def select_two_phase(
     scores_d: torch.Tensor,    # [N] Score D values
     scores_a: torch.Tensor,    # [N] Score A values

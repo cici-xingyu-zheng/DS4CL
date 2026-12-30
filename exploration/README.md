@@ -140,3 +140,59 @@ sequence and write `proj_checks.txt` next to the output file:
 python scripts_nonlinear/run_e2e_multitask_proj.py --checks \
     --output results/nonlinear/proj_full/proj.csv
 ```
+
+## Two-task controls for class composition and GPM
+
+Does novelty selection change retention under gradient projection when each
+class contributes the same number of examples as in its random control?
+The experiment trains just the first two tasks in each stored sequence and
+keeps the original 25-output CIL head. Run from the repository root.
+
+```bash
+out=results/nonlinear/cil_controls
+python scripts_nonlinear/run_cil_controls.py --output "$out/epochs.csv" --n-seqs 10
+python scripts_nonlinear/plot_cil_controls.py --input "$out/epochs.csv" --outdir "$out"
+```
+
+Use `--n-seqs 30` with the same CSV to extend the pilot. Completed sequences
+are saved atomically. Use a fresh output path when changing training settings.
+The defaults use pretrained ViT-B/16 on CIFAR-100, 5 epochs on task 1, then
+50 epochs on 1,750 task-2 examples. Epoch 15 is available for comparison
+with the previous run.
+
+| Selection | Task-2 subset |
+|---|---|
+| `random` | Uniform sample without replacement |
+| `novelty` | Global top 70% by norm-normalized novelty |
+| `random_bal` | 350 random images per class |
+| `novelty_bal` | 350 highest-scoring images per class |
+| `random_matched` | Uniform within each class, matching the global novelty subset's label at every position |
+
+Each subset runs with projection off and with GPM (energy threshold 0.95).
+All ten conditions share the same task-1 weights, SGD shuffle seed and trainable
+linear weights. The off condition freezes the same parameters as GPM, which
+differs from the fully trainable random baseline in the five-task report.
+All projected conditions share one task-1 projector. Matching labels by
+position also matches minibatch composition under the shared shuffle.
+
+- `epochs.csv` records the class counts, CIL and TIL accuracies, softmax MSE
+  over all 25 outputs and the fraction of squared gradient norm retained by
+  GPM, pooled within each epoch. Epoch zero evaluates both tasks before the
+  first task-2 update. CIL considers ten classes throughout. Gradient fractions
+  are blank for epoch zero and unprojected runs.
+- `cil_controls.png` shows new-task learning, old versus new loss and the
+  retained gradient fraction. The curves connect means across sequences.
+- `matched_loss.csv` compares each novelty rule with its random controls
+  within a sequence. At each task-2 test MSE target, interpolate task-1 MSE
+  between adjacent epochs at the first downward crossing. Skip unreachable
+  targets. Positive gain means lower task-1 MSE with novelty. Supply a custom
+  grid with `--levels 0.005 0.01 0.02` on the plotting command.
+- `interaction.csv` pairs those gains at the same target and sequence across
+  both projection settings. A negative interaction means a smaller novelty
+  gain with GPM. Check how many pairs reached each target before aggregating.
+
+Run the CPU checks without downloading weights or CIFAR-100.
+
+```bash
+python scripts_nonlinear/test_cil_controls.py
+```
