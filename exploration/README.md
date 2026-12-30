@@ -15,6 +15,18 @@ not over seeds.
   freezes what GPM freezes and projects nothing), and `novelty_gpm_<eps>` /
   `residual_gpm_<eps>` (GPM on the subset chosen by the novelty or residual
   score).
+
+  `<eps>` is the Gradient Projection Memory energy threshold, between 0 and 1.
+  After each task, for every linear layer, the inputs of that layer are
+  collected on a sample of the images the task was trained on. The part the
+  stored basis already covers is removed, and the leading singular directions
+  of the remainder are added to the basis until the stored directions hold a
+  share `eps` of the activation energy (the sum of squared singular values of
+  those inputs). If the basis already holds that share, nothing is added. The
+  gradient of each layer's weight then has its components along the stored
+  basis removed. A larger `eps` protects more directions and leaves less of the
+  gradient. `gpm_0.95` means `eps = 0.95`; the runs here used 0.90 and 0.95.
+
 - **Class-incremental head option** (`--head class` in `run_e2e_multitask.py`
   and `run_e2e_multitask_proj.py`). One output per class of the sequence, 25 in
   all, instead of five outputs reused by every task. Class-incremental and
@@ -24,6 +36,24 @@ not over seeds.
   that write the tables and figures in this folder.
 - `train()` in `run_e2e_sweep.py` takes two optional arguments, `grad_hook` and
   `epoch_eval`. With neither given it does what it did before.
+
+## Head modes and the two accuracies
+
+- `--head shared` (default, the paper's setting): one readout with five outputs,
+  reused by every task. Each task's five classes are assigned to those same
+  five outputs. The loss is the squared error of the softmax over the five
+  outputs.
+- `--head class`: 25 outputs from the start, task t owning outputs 5(t-1) to
+  5t-1. Targets are one-hot over all 25 and the loss is over all 25.
+- **Class-incremental accuracy (CIL):** argmax over the outputs of all tasks
+  seen so far, so the model must identify the task as well as the class.
+- **Task-incremental accuracy (TIL):** argmax over the task's own five outputs,
+  with the task given.
+
+TIL here is a second reading of the class-incremental model, not a separately
+trained multi-head model. Every training step uses all 25 outputs, so these
+numbers are not directly comparable to multi-head results in which each head is
+trained only on its own task.
 
 ## Files
 
