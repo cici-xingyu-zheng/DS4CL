@@ -24,8 +24,7 @@ analysis is touched).
 
 Not resumable: the output is rewritten from scratch on every run.
 
---classes-per-task and --train-per-class are those of run_reweight_sweep.py;
---budgets replaces the list of budgets (the seed-sensitivity block runs only
+--classes-per-task is that of run_reweight_sweep.py; --budgets replaces the list of budgets (the seed-sensitivity block runs only
 if 0.3 is among them). The defaults are the setting above.
 
 Usage:
@@ -51,8 +50,8 @@ from src.selection import select_random
 from src.training import _adaptive_reg
 from src.reweight import percentile_ranks, uniform_weights
 from src.plot_utils import SCORE_RULES
-from src.pair_context import prepare_pair_context
-from run_reweight_sweep import sweep_rows, COLUMNS, N_PAIRS, add_setting_args, load_features
+from src.pair_context import prepare_pair_context, load_feature_cache
+from run_reweight_sweep import sweep_rows, COLUMNS, N_PAIRS, add_setting_args
 
 BUDGETS = [0.7, 0.5, 0.3]
 SENS_N_PAIRS = 5
@@ -102,7 +101,7 @@ def main():
     if args.limit_pairs is not None:
         pairs = pairs[: args.limit_pairs]
 
-    trf, trl, tef, tel = load_features(cfg, args)
+    trf, trl, tef, tel = load_feature_cache(cfg["paths"]["feature_cache"])
     sens_on = SENS_BUDGET in args.budgets
 
     ensure_dir(os.path.dirname(os.path.abspath(args.output)))

@@ -23,10 +23,8 @@ results/reweight/lambda_sweep.csv. Resumable per pair: pairs already in the
 output file are skipped, so delete the file (or pass --output) to recompute.
 
 --classes-per-task C changes the number of classes of each task (and of the
-shared head) and --train-per-class n keeps n training images of every class
-(src.data.subsample_per_class, seed 0); test images are never subsampled. The
-defaults are the setting above. A run with other settings needs its own
---output, because of the resume rule.
+shared head); the default is the setting above. A run with another value needs
+its own --output, because of the resume rule.
 
 Usage:
     python scripts_linear_cifar/run_reweight_sweep.py                  # 50 pairs
@@ -45,7 +43,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from tqdm import tqdm
 
 from src.utils import load_config, ensure_dir
-from src.data import generate_random_pairs, subsample_per_class
+from src.data import generate_random_pairs
 from src.reweight import BETAS, LAM_RATIOS, raw_power_weights, uniform_weights, anchored_sweep
 from src.training import _adaptive_reg
 from src.plot_utils import SCORE_RULES
@@ -53,7 +51,6 @@ from src.pair_context import prepare_pair_context, load_feature_cache
 
 N_PAIRS = 50
 W1_MULTIPLIER = 1e-3
-SUBSAMPLE_SEED = 0
 OUT_CSV = "results/reweight/lambda_sweep.csv"
 
 COLUMNS = ["pair_name", "rho_a", "rho_b", "regime", "N2", "C", "lam_ref", "lam_w1",
@@ -101,20 +98,9 @@ def done_pairs(path):
 
 
 def add_setting_args(p):
-    """Task-size options shared with run_selection_sweep.py."""
+    """Task-size option shared with run_selection_sweep.py."""
     p.add_argument("--classes-per-task", type=int, default=5,
                    help="classes per task = outputs of the shared head (default 5)")
-    p.add_argument("--train-per-class", type=int, default=None,
-                   help="training images kept per class (default: all 500)")
-
-
-def load_features(cfg, args):
-    """The feature cache, with the training set subsampled per class if asked."""
-    trf, trl, tef, tel = load_feature_cache(cfg["paths"]["feature_cache"])
-    if args.train_per_class is not None:
-        idx = subsample_per_class(trl, args.train_per_class, seed=SUBSAMPLE_SEED)
-        trf, trl = trf[idx], trl[idx]
-    return trf, trl, tef, tel
 
 
 def main():
@@ -136,7 +122,7 @@ def main():
     if not todo:
         return
 
-    train_feats, train_labels, test_feats, test_labels = load_features(cfg, args)
+    train_feats, train_labels, test_feats, test_labels = load_feature_cache(cfg["paths"]["feature_cache"])
 
     ensure_dir(os.path.dirname(os.path.abspath(args.output)))
     new_file = not os.path.exists(args.output) or os.path.getsize(args.output) == 0
