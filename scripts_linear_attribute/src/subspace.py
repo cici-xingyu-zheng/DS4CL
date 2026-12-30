@@ -173,6 +173,40 @@ def estimate_rho_a_corrected(
     return float(above.mean())
 
 
+def overlap_estimators(canonical_corrs: np.ndarray, ambient_dim: int, alpha: float = 0.5,
+                       threshold: float = 0.3) -> dict:
+    """Feature-similarity statistics of one spectrum of canonical correlations.
+
+    With k = len(canonical_corrs), gamma = k / ambient_dim and
+    S = mean(cc^2) = tr(P1 P2) / k (the squared subspace overlap):
+
+        thr         mean of cc above `threshold`: the paper's rho_a_hat
+                    (estimate_rho_a_corrected, called unchanged)
+        meancc      mean of all cc;                         rho scale: meancc / alpha
+        S           raw squared overlap;                    rho scale: sqrt(S / alpha)
+        Sc          (S - gamma) / (1 - gamma), S minus its value for two independent
+                    isotropic subspaces;                    rho scale: sqrt(clip(Sc / alpha, 0, 1))
+        gauss       sqrt(clip(z, 0, 1)), z = (S - gamma) / (alpha (1 - 2 gamma + gamma S)):
+                    the inversion of the proportional-limit overlap of Gaussian maps
+                    whose first alpha k column pairs have correlation rho
+
+    The values before clipping are kept as Sc_z and gauss_z. S, Sc and gauss_z are
+    monotone in one another for fixed k, ambient_dim and alpha.
+    """
+    cc = np.asarray(canonical_corrs, dtype=float)
+    g = len(cc) / ambient_dim
+    S = float(np.mean(cc ** 2))
+    Sc = (S - g) / (1 - g)
+    den = 1 - 2 * g + g * S
+    z = (S - g) / (alpha * den) if den > 0 else np.nan
+    return dict(
+        thr=estimate_rho_a_corrected(cc, threshold), n_above=int(np.sum(cc > threshold)),
+        meancc=float(cc.mean()), meancc_rho=float(cc.mean()) / alpha,
+        S=S, S_rho=float(np.sqrt(S / alpha)),
+        Sc=Sc, Sc_z=Sc / alpha, Sc_rho=float(np.sqrt(np.clip(Sc / alpha, 0, 1))),
+        gauss_z=z, gauss=float(np.sqrt(np.clip(z, 0, 1))) if np.isfinite(z) else np.nan)
+
+
 def compute_projectors(V1: np.ndarray) -> Tuple[torch.Tensor, torch.Tensor]:
     """Compute P_parallel and P_perp projectors from Task 1's principal subspace.
 
