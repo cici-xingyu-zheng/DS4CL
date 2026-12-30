@@ -130,8 +130,14 @@ class Projector:
 
     def kept_fraction(self) -> float:
         """Share of the squared gradient norm left after projection, pooled
-        over all steps since the object was created."""
+        since construction or the last call to pop_kept_fraction()."""
         return float(self.kept / self.raw) if self.items else float("nan")
+
+    def pop_kept_fraction(self) -> float:
+        """Return the last epoch's fraction, reusing the same projection matrices."""
+        fraction = self.kept_fraction()
+        self.raw = self.kept = 0.0
+        return fraction
 
 
 def linear_layers(net) -> dict:
