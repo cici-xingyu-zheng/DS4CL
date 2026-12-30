@@ -1,0 +1,13 @@
+outputs,controls,outcome,slope_per_0p1_S,share_of_pooled
+8,none (pooled),delta_res,-0.021547,1
+8,none (pooled),delta_nov,0.00787112,1
+8,sampling mode,delta_res,-0.00407029,0.188902
+8,sampling mode,delta_nov,0.00461016,0.585706
+8,sampling mode + change in rho_b_hat,delta_res,-0.00178754,0.0829598
+8,sampling mode + change in rho_b_hat,delta_nov,0.00409105,0.519754
+85,none (pooled),delta_res,-0.0127914,1
+85,none (pooled),delta_nov,0.00562147,1
+85,sampling mode,delta_res,-0.00653855,0.511168
+85,sampling mode,delta_nov,0.00500095,0.889617
+85,sampling mode + change in rho_b_hat,delta_res,-0.00885541,0.692293
+85,sampling mode + change in rho_b_hat,delta_nov,0.00287765,0.511903
