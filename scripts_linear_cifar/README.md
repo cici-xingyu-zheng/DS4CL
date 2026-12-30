@@ -1,4 +1,4 @@
-# Linear CIFAR-100 experiments (Figures 4, 10, 11, 13)
+# Linear CIFAR-100 experiments (Figures 4, 10-13)
 
 Commands run from the repo root; the library is the root `src/`. The scores
 and the gap $`G`$ are summarised in the
@@ -124,6 +124,14 @@ Fig. 4a needs `--pair randpair_s2`.
 # Fig. 10: estimated (rho_a, rho_b) of the 50 pairs, from the committed sweep
 python scripts_linear_cifar/plot_rho_density.py
 
+# Fig. 12: Fig. 4a / 4b with 50 classes per task. Needs the feature cache;
+# results/fig12/ is not committed.
+python scripts_linear_cifar/run_reweight_sweep.py --classes-per-task 50 \
+    --output results/fig12/lambda_sweep.csv                # ~13 min
+python scripts_linear_cifar/run_selection_sweep.py --classes-per-task 50 \
+    --budgets 0.7 --output results/fig12/selection_sweep.csv   # ~4 min
+python scripts_linear_cifar/plot_fig12.py                  # -> fig12a_tradeoff, fig12b_matched_gap
+
 # Fig. 13: five-task sequences. Needs the feature cache; run in this order,
 # results/five_task_cifar/ is not committed.
 python scripts_linear_cifar/run_5task_cifar.py             # ~4 min; -> results/five_task_cifar/
@@ -132,3 +140,10 @@ python scripts_linear_cifar/run_5task_cifar_x1scale.py     # ~1 min
 
 The 50 sequences extend the 50 pairs with three more five-class tasks; their
 class lists are read from `configs/five_task_cifar_sequences.json`.
+
+Fig. 12 repeats Fig. 4a and 4b with 50 classes per task: each of the 50 random
+pairs (`generate_random_pairs(classes_per_task=50, seed=0)`) splits the 100
+CIFAR-100 classes into two tasks of 50 that share one 50-output head. Every
+task uses all 500 training and all 100 test images of each of its classes
+(25,000 and 5,000 images). The PCA rank is 20, hard selection is at $`B = 0.7`$
+only, panel a shows `randpair_s2`, and everything else is the Fig. 4 protocol.
