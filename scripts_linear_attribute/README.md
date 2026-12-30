@@ -6,18 +6,20 @@ top-level one. Commands still run from the repo root; outputs go to
 
 ## Setting
 
-Two tasks are disjoint sets of classes from one dataset and regress onto
-class-level continuous attributes through one shared linear head.
+Both tasks use classes from the same dataset and regress onto continuous
+class-level attributes through a shared linear head.
 
-- **CUB-200**: tasks are random groups of 10 species. Each task reads out the
-  top 8 (or all 15) attributes of one attribute group, and Task 2's group
-  differs from Task 1's. 100 species groups x 15 attribute groups x 2 partners
-  = 3,000 conditions.
-- **AwA2**: tasks are 3 to 10 classes, capped at 1,500 training images. Both
-  tasks regress onto the same 8 attributes (or all 85). On four fifths of the
-  pairs, 2, 4, 6 or 8 of Task 2's target columns are permuted (21, 43, 64 or 85
-  of 85). 5,000 pairs are generated; the 8-output figures show a fixed random
-  3,000 of them.
+- **CUB-200**: each task uses a group of 10 species. The two groups can
+  overlap. In each output setting, 1,770 of the 3,000 conditions use
+  disjoint groups and 1,230 (41%) share at least one species. Each task
+  uses a different attribute group and predicts 8 or 15 attributes from it.
+  We use 100 species groups, 15 attribute groups and 2 partners per condition.
+- **AwA2**: the two tasks use disjoint sets of 3 to 10 classes each, with
+  at most 1,500 training images per task. Both predict the same 8 attributes
+  (or all 85). We randomly choose how many Task 2 output columns to permute
+  from 0, 2, 4, 6 or 8 for 8 outputs and 0, 21, 43, 64 or 85 for 85 outputs.
+  Figs. 5c and 17 use a fixed random subset of 3,000 of the 5,000 cases.
+  The paired panel uses all 960 fully permuted cases at both output sizes.
 
 Features are projected to 100 dimensions by a global PCA before any pair-level
 computation. The Task 1 subspace is the top $`k = 20`$ principal components,

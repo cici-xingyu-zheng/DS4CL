@@ -1,9 +1,9 @@
 # Data Selection for Continual Learning: A Theoretical Analysis of Sample Scoring under Task Similarity
 
-Code for [arXiv:2612.21719](https://arxiv.org/abs/2612.21719). This repository
-reproduces every scripted figure of the paper: the theory and simulation panels,
-and the CIFAR-100, CUB-200 and AwA2 experiments, linear and nonlinear. The
-figures correspond to the forthcoming second arXiv version.
+Code for [arXiv:2612.21719](https://arxiv.org/abs/2612.21719). This revision
+uses PCA rank 20 for the CUB-200 and AwA2 experiments and adds a paired
+AwA2 output-permutation analysis. For the original rank-10 experiments,
+see [the earlier code at `661ebed`](https://github.com/cici-xingyu-zheng/DS4CL/tree/661ebedda73a34b97442804b64acd34ddcaee3fa).
 
 ```bibtex
 @article{zheng2026dataselection,
