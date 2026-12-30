@@ -132,6 +132,20 @@ def generate_random_pairs(
     return pairs
 
 
+def subsample_per_class(labels: torch.Tensor, n_per_class: int, seed: int = 0) -> torch.Tensor:
+    """Indices of `n_per_class` samples of every class in `labels`, drawn
+    without replacement by one generator with a fixed seed (classes visited in
+    increasing label order). Returned sorted, so the kept samples stay in
+    their original order."""
+    rng = np.random.RandomState(seed)
+    keep = []
+    for c in torch.unique(labels).tolist():
+        idx = torch.where(labels == c)[0].numpy()
+        assert len(idx) >= n_per_class, f"class {c} has {len(idx)} samples, fewer than {n_per_class}"
+        keep.append(rng.choice(idx, size=n_per_class, replace=False))
+    return torch.from_numpy(np.sort(np.concatenate(keep)))
+
+
 # ===============================================================
 # Data loading
 # ===============================================================

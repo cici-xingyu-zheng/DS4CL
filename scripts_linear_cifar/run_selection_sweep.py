@@ -24,6 +24,10 @@ analysis is touched).
 
 Not resumable: the output is rewritten from scratch on every run.
 
+--classes-per-task and --train-per-class are those of run_reweight_sweep.py;
+--budgets replaces the list of budgets (the seed-sensitivity block runs only
+if 0.3 is among them). The defaults are the setting above.
+
 Usage:
     python scripts_linear_cifar/run_selection_sweep.py                  # 50 pairs
     python scripts_linear_cifar/run_selection_sweep.py --limit-pairs 2  # smoke
@@ -47,8 +51,8 @@ from src.selection import select_random
 from src.training import _adaptive_reg
 from src.reweight import percentile_ranks, uniform_weights
 from src.plot_utils import SCORE_RULES
-from src.pair_context import prepare_pair_context, load_feature_cache
-from run_reweight_sweep import sweep_rows, COLUMNS, N_PAIRS
+from src.pair_context import prepare_pair_context
+from run_reweight_sweep import sweep_rows, COLUMNS, N_PAIRS, add_setting_args, load_features
 
 BUDGETS = [0.7, 0.5, 0.3]
 SENS_N_PAIRS = 5
@@ -63,11 +67,11 @@ def topk_by_rank(scores, k):
     return torch.topk(u, k).indices
 
 
-def run_pair(ctx, pair_index, meta, sens=False):
+def run_pair(ctx, pair_index, meta, sens=False, budgets=BUDGETS):
     X, Y = ctx.X2_train_fh, ctx.Y2_train_fh
     N = X.shape[0]
     rows = []
-    for B in BUDGETS:
+    for B in budgets:
         k = max(1, int(B * N))
         idx = select_random(N, k, seed=pair_index)
         rows += sweep_rows(ctx, "budget", "uniform", 0.0, B, pair_index, X[idx], Y[idx], uniform_weights(k), meta)
@@ -88,14 +92,18 @@ def main():
     p.add_argument("--output", default=OUT_CSV)
     p.add_argument("--w1-multiplier", type=float, default=1e-3)
     p.add_argument("--limit-pairs", type=int, default=None, help="first N pairs only (smoke)")
+    p.add_argument("--budgets", type=float, nargs="+", default=BUDGETS,
+                   help="hard-selection budgets (default 0.7 0.5 0.3)")
+    add_setting_args(p)
     args = p.parse_args()
 
     cfg = load_config(args.config)
-    pairs = generate_random_pairs(n_pairs=N_PAIRS, classes_per_task=5, seed=0)
+    pairs = generate_random_pairs(n_pairs=N_PAIRS, classes_per_task=args.classes_per_task, seed=0)
     if args.limit_pairs is not None:
         pairs = pairs[: args.limit_pairs]
 
-    trf, trl, tef, tel = load_feature_cache(cfg["paths"]["feature_cache"])
+    trf, trl, tef, tel = load_features(cfg, args)
+    sens_on = SENS_BUDGET in args.budgets
 
     ensure_dir(os.path.dirname(os.path.abspath(args.output)))
     t0 = time.time()
@@ -108,7 +116,7 @@ def main():
                                        lambda_multiplier=1e-2, w1_multiplier=args.w1_multiplier)
             meta = dict(head_mode="single", weight_mode="topk_rank",
                         lam_w1=_adaptive_reg(ctx.X1_train_fh, multiplier=args.w1_multiplier))
-            for row in run_pair(ctx, i, meta, sens=(i < SENS_N_PAIRS)):
+            for row in run_pair(ctx, i, meta, sens=(sens_on and i < SENS_N_PAIRS), budgets=args.budgets):
                 wr.writerow(row)
             fh.flush()
     print(f"done in {time.time() - t0:.1f}s -> {args.output}")
