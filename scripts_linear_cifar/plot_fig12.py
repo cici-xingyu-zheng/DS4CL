@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """
-Fig. 12: the Fig. 4a / 4b panels with 50 classes per task.
+Fig. 12: the Fig. 4a / 4b panels with 50 classes per task (written to
+figs_paper/ and figs_all/).
 
 Each of the 50 random pairs (generate_random_pairs, seed 0) splits the 100
 CIFAR-100 classes into two tasks of 50, sharing one 50-output head; every
@@ -25,6 +26,8 @@ Needs the two sweeps (feature cache required):
 
 Usage:
     python scripts_linear_cifar/plot_fig12.py [--pair randpair_sN] [--out-dir DIR]
+
+--out-dir writes the panels to DIR only.
 """
 
 import argparse
@@ -48,7 +51,6 @@ RW_CSV = "results/fig12/lambda_sweep.csv"
 SEL_CSV = "results/fig12/selection_sweep.csv"
 PAIR = "randpair_s2"
 BUDGET = 0.7
-OUT_DIR = "figs_testing"
 
 
 def main():
@@ -56,12 +58,12 @@ def main():
     ap.add_argument("--pair", default=PAIR, help="pair of panel a")
     ap.add_argument("--reweight-csv", default=RW_CSV)
     ap.add_argument("--selection-csv", default=SEL_CSV)
-    ap.add_argument("--out-dir", default=OUT_DIR)
+    ap.add_argument("--out-dir", default=None, help="write here instead of figs_paper/ and figs_all/")
     args = ap.parse_args()
     setup_rcparams()
 
     def save(fig, stem):
-        save_both(fig, stem, dirs=(args.out_dir,))
+        save_both(fig, stem, dirs=None if args.out_dir is None else (args.out_dir,))
 
     # panel a
     m4.fig4a(args.pair, stem="fig12a_tradeoff", rw_csv=args.reweight_csv, save=save)

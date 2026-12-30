@@ -11,6 +11,7 @@ results/5tasks/
 results/fig3c_G/
 results/five_task_cifar/
 results/five_task_cifar_x1scale/
+results/fig12/
 slurm_*.out
 # Nonlinear runs: only the summary CSVs and package lists of the end-to-end
 # runs and the CSV behind Fig. 14 are tracked; artifacts and checkpoints are not.
