@@ -26,6 +26,19 @@ not over seeds.
   gradient of each layer's weight then has its components along the stored
   basis removed. A larger `eps` protects more directions and leaves less of the
   gradient. `gpm_0.95` means `eps = 0.95`; the runs here used 0.90 and 0.95.
+
+  A linear layer computes `output = W x + b`. The ViT-B/16 has 49 of them: in
+  each of the 12 blocks, the two matrices of the attention (the one producing
+  queries, keys and values, and the one applied after attention) and the two
+  matrices of the MLP, plus the final readout. The network as a whole is still
+  nonlinear: the attention softmax, the GELU and the normalisation sit between
+  these layers and have no weights that GPM projects. GPM trains and projects
+  only the weight matrices `W` of these 49 layers: 84,938,496 of the model's
+  85,802,501 parameters with the shared head (84,953,856 of 85,817,881 with
+  `--head class`), about 99%. An update to `W` that is orthogonal to the stored
+  input directions leaves the layer's output unchanged on earlier inputs that
+  lie in the stored directions, whereas a change to a bias shifts the output
+  for every input, so biases and the remaining parameters are frozen instead.
   After task 1 the GPM chains train only the weights of the linear layers and
   freeze everything else (all biases, including the readout's, the
   normalisation layers, the class token, the position embedding and the patch
