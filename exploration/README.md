@@ -1,0 +1,95 @@
+# Exploration: gradient projection and a class-incremental head
+
+These are exploratory runs on the five-task end-to-end experiment (Fig. 16). They
+are not part of the paper. Every number here comes from one training seed
+(`--seed 0`); the means and SEMs in the tables are over the 30 task sequences,
+not over seeds.
+
+## What the branch adds
+
+- **Projection chains** (`scripts_nonlinear/run_e2e_multitask_proj.py`). Chains
+  that start from the same task-1 model as the existing random, novelty and
+  residual chains and remove part of the gradient before every optimiser step:
+  `proj_head` (readout weight only), `gpm_<eps>` (Gradient Projection Memory,
+  Saha et al., 2021, on every linear layer), `freeze_only` (the control that
+  freezes what GPM freezes and projects nothing), and `novelty_gpm_<eps>` /
+  `residual_gpm_<eps>` (GPM on the subset chosen by the novelty or residual
+  score).
+- **Class-incremental head option** (`--head class` in `run_e2e_multitask.py`
+  and `run_e2e_multitask_proj.py`). One output per class of the sequence, 25 in
+  all, instead of five outputs reused by every task. Class-incremental and
+  task-incremental accuracy are both recorded. The default, `--head shared`, is
+  the setting of the paper.
+- **Report scripts** (`plot_e2e_multitask_proj.py`, `plot_e2e_multitask_cil.py`)
+  that write the tables and figures in this folder.
+- `train()` in `run_e2e_sweep.py` takes two optional arguments, `grad_hook` and
+  `epoch_eval`. With neither given it does what it did before.
+
+## Files
+
+| file | content |
+|---|---|
+| `proj_full_report.md` | gradient-projection run: setup and findings |
+| `proj_full_tables.md` | all tables of that run |
+| `proj_full_epochs.png`, `proj_full_rank.png` | accuracy per epoch; size of the stored bases |
+| `cil_full_report.md` | class-incremental run: setting and findings |
+| `cil_full_tables.md` | all tables of that run |
+| `cil_full_epochs_cil.png`, `cil_full_epochs_til.png` | class- and task-incremental accuracy per epoch |
+| `cil_full_avg_cil.png`, `cil_full_avg_til.png` | average accuracy per stage |
+
+The reports name the branches the runs were made on (`gpm-test`, `cil-test`);
+this branch contains both. The raw results (`results/nonlinear/proj_full/`,
+`results/nonlinear/cil_full/`) are not tracked.
+
+## Commands
+
+Run from the repository root, with the environment of the top-level README. Each
+run needs one GPU; on an A100 the projection run took about 7.5 hours and the
+class-incremental run about 5.5 hours. Both scripts skip the sequences already
+in their output CSV, so a stopped run can be restarted with the same command.
+
+Gradient projection, shared head:
+
+```bash
+python -u scripts_nonlinear/run_e2e_multitask_proj.py --n-seqs 30 \
+    --chains gpm_0.90 gpm_0.95 freeze_only novelty_gpm_0.95 residual_gpm_0.95 \
+    --output results/nonlinear/proj_full/proj.csv
+python scripts_nonlinear/plot_e2e_multitask_proj.py \
+    --proj results/nonlinear/proj_full/proj.csv \
+    --out-dir exploration --prefix proj_full --title "Gradient projection, full run"
+```
+
+The random, novelty and residual chains in the projection report are read from
+the tracked `results/nonlinear/e2e_multitask/e2e_multitask.csv`.
+
+Class-incremental head:
+
+```bash
+python -u scripts_nonlinear/run_e2e_multitask.py --n-seqs 30 --head class \
+    --methods random score_c_norm score_a_norm \
+    --output results/nonlinear/cil_full/cil.csv
+python -u scripts_nonlinear/run_e2e_multitask_proj.py --n-seqs 30 --head class \
+    --chains gpm_0.95 novelty_gpm_0.95 \
+    --output results/nonlinear/cil_full/cil_proj.csv
+python scripts_nonlinear/plot_e2e_multitask_cil.py \
+    --cil results/nonlinear/cil_full/cil.csv \
+    --cil-proj results/nonlinear/cil_full/cil_proj.csv \
+    --shared-proj results/nonlinear/proj_full/proj.csv \
+    --out-dir exploration --prefix cil_full --title "Class-incremental run"
+```
+
+The class-incremental report compares with the shared-head GPM chains, so it
+needs the projection run's `proj.csv` as well.
+
+In the reported runs, sequences 0 to 9 were copied from an earlier 10-sequence
+pilot after a rerun of sequence 0 reproduced the pilot's rows exactly (see the
+reports); the commands above train all 30 sequences instead. The report files
+(`*_report.md`) were written by hand from the tables and are not regenerated.
+
+The correctness checks of the projection code (shared head only) run on one
+sequence and write `proj_checks.txt` next to the output file:
+
+```bash
+python scripts_nonlinear/run_e2e_multitask_proj.py --checks \
+    --output results/nonlinear/proj_full/proj.csv
+```
