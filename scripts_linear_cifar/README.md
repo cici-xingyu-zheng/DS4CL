@@ -124,6 +124,10 @@ Fig. 4a needs `--pair randpair_s2`.
 # Fig. 10: estimated (rho_a, rho_b) of the 50 pairs, from the committed sweep
 python scripts_linear_cifar/plot_rho_density.py
 
+# Spectra of the 50 pairs for the estimator comparison of scripts_linear_attribute/.
+# Needs the feature cache; its output results/reweight/pair_spectra.csv is committed.
+python scripts_linear_cifar/save_pair_spectra.py
+
 # Fig. 12: Fig. 4a / 4b with 50 classes per task. Needs the feature cache;
 # results/fig12/ is not committed.
 python scripts_linear_cifar/run_reweight_sweep.py --classes-per-task 50 \

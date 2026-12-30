@@ -56,11 +56,17 @@ most scripts also write a working copy to `figs_all/`, which is not tracked.
 | 17 | `scripts_linear_attribute/plot_new_fig5.py --panel 17` | `fig17_awa2_hardsel` |
 | 18a, 18b | `scripts_linear_attribute/plot_new_fig5.py --panel 18a` / `18b` | `fig18a_cub_15_outputs`, `fig18b_awa2_85_outputs` |
 | 19 | `scripts_linear_attribute/plot_colmix_levels.py` | `fig19_awa2_permutation_levels` |
+| paired AwA2 panel (number not assigned) | `scripts_linear_attribute/plot_awa2_paired.py` | `fig_awa2_paired_permutation` |
 
-Each is a pdf and a png, except the attribute figures (5, 9, 17-19), which are
-pdf only. Panels 1a-c and 5a are schematics with no script. The full commands,
-with the runs each plot needs, are in the
-folder READMEs linked at the end.
+Each is a pdf and a png, except the attribute figures (5, 9, 17-19 and the
+paired AwA2 panel), which are pdf only. Panels 1a-c and 5a are schematics with
+no script. The full commands, with the runs each plot needs, are in the folder
+READMEs linked at the end.
+
+The CUB-200 and AwA2 figures (5b, 5c, 17, 18a, 18b, 19) use PCA rank 20 for the
+novelty score and both similarity estimates, as CIFAR-100 does. The first arXiv
+version used rank 10 there; commit `661ebed` reproduces it (see the
+[attribute README](scripts_linear_attribute/README.md#rank-10-first-arxiv-version)).
 
 ## Quick start
 
@@ -92,7 +98,7 @@ python scripts_nonlinear/plot_e2e_multitask_figure.py --metric loss \
 
 Fig. 9 also needs no data, but its simulation must be run first
 ([scripts_linear_attribute](scripts_linear_attribute/README.md)). Figs. 5 and
-17-19 need the CUB-200 / AwA2 images and extracted features, Figs. 12 and 13 and
+17-19 and the paired AwA2 panel need the CUB-200 / AwA2 images and extracted features, Figs. 12 and 13 and
 any rerun of the sweeps behind Figs. 4, 10, 11 and 14 need the CIFAR-100 feature
 cache, and retraining Figs. 15 and 16 needs a CUDA GPU.
 
@@ -111,7 +117,8 @@ ours to about four significant figures, not bit for bit.
 - `scripts_nonlinear/`: MLP and end-to-end CIFAR-100 experiments; has its own `src/`.
 - `src/`: the library for `scripts_linear_cifar/` (features, scores, solves, estimators).
 - `configs/`: defaults and the five-task CIFAR-100 class lists.
-- `results/`: committed sweep outputs; `results/attribute/` and `results/fig12/` are not tracked.
+- `results/`: committed sweep outputs; `results/attribute/` and `results/fig12/` are not tracked
+  (`results/attribute_tables/` holds the small tables derived from them).
 - `figs_paper/`: the paper panels. `figs_all/` and `figs_testing/` are scratch, not tracked.
 - `data/`, `cache/`: datasets and extracted features, not tracked.
 
@@ -132,5 +139,5 @@ ours to about four significant figures, not bit for bit.
 
 - [scripts_theory/README.md](scripts_theory/README.md): Figures 1-3 and 6-8.
 - [scripts_linear_cifar/README.md](scripts_linear_cifar/README.md): Figures 4, 10-13.
-- [scripts_linear_attribute/README.md](scripts_linear_attribute/README.md): Figures 5, 9, 17-19.
+- [scripts_linear_attribute/README.md](scripts_linear_attribute/README.md): Figures 5, 9, 17-19, the paired AwA2 panel and the estimator comparison.
 - [scripts_nonlinear/README.md](scripts_nonlinear/README.md): Figures 14-16.
