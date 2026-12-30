@@ -44,6 +44,7 @@ from matplotlib.ticker import FuncFormatter
 
 from src.plot_utils import setup_rcparams, savefig_pdf
 from src.reweight import U_GRID, U_WINDOW, window_scalar, window_max
+from src.panel_common import PAPER_PCA_RANK
 import plot_fig6_cub as f6
 
 RG = [f"retgap_u{k:02d}" for k in range(len(U_GRID))]
@@ -85,10 +86,24 @@ def subsample(d, key, n, seed):
 
 ROUTE = "all"
 RHO_B_ALPHA = None       # --rho-b-alpha: bin on hat rho_b / sqrt(alpha), still labelled hat rho_b
+PCA_RANK = None          # --pca-rank: refuse a CSV solved at another rank (the paper presets set 20)
+
+
+def check_rank(d, path):
+    """Stop unless every row of the solve CSV has pca_rank == score_rank == PCA_RANK."""
+    if not PCA_RANK:
+        return
+    for col in ("pca_rank", "score_rank"):
+        found = sorted(int(v) for v in d[col].unique()) if col in d.columns else "no such column"
+        if found != [PCA_RANK]:
+            sys.exit(f"{path}: {col} is {found}, expected {PCA_RANK}.\n"
+                     f"Solve it again with --pca-rank {PCA_RANK}, or pass --pca-rank <rank of this file> "
+                     f"(0 to skip the check) to plot it as it is.")
 
 
 def load(path, cfg, u_lo, u_hi, mean_u_lo=None):
     d = pd.read_csv(path)
+    check_rank(d, path)
     if ROUTE != "all" and "kind" in d.columns:
         n0 = d["pair"].nunique() if "pair" in d.columns else len(d)
         d = d[d["kind"] == ROUTE].copy()
@@ -263,7 +278,7 @@ def supp_single(d, col, rule, rlab, nb, min_count, band, ref, out, scale_min=Non
 # PANEL_COMMON is the protocol shared by all of them (G_rel, mean over
 # u in [0.4, 0.6], rho_b / sqrt(0.5), cells under 5 pairs left blank).
 PANEL_COMMON = ["--gap", "grel", "--mean-u-lo", "0.4", "--rho-b-alpha", "0.5",
-                "--draw-min-count", "5", "--min-count", "5"]
+                "--draw-min-count", "5", "--min-count", "5", "--pca-rank", str(PAPER_PCA_RANK)]
 PANELS = {
     "5b": ("fig5b_cub_reweight",
            ["--only", "cub", "--parts", "reweight", "--csv-tag", "cub", "_k8", "--cub-bins", "6"]),
@@ -364,6 +379,9 @@ def main():
                         "(uniform weights, or the random keep-sets) at the same u. grel adds "
                         "a _grel filename suffix. A hard-selection CSV without Grel columns "
                         "is skipped")
+    p.add_argument("--pca-rank", type=int, default=None,
+                   help="stop unless the CSVs were solved with this PCA rank for the novelty score and "
+                        f"both similarity estimates (the --panel presets set {PAPER_PCA_RANK}; 0 skips the check)")
     p.add_argument("--rho-b-alpha", type=float, default=None,
                    help="correct the rho_b under-estimate: hat rho_b ~ sqrt(alpha) rho_b, so "
                         "bin (and classify conflict) on hat rho_b / sqrt(alpha). Adds a "
@@ -384,8 +402,8 @@ def main():
         """Path of a main figure: the paper name with --panel, else named from the options."""
         return os.path.join(a.figdir, f"{panel_name}.pdf" if panel_name else default_name)
 
-    global ROUTE, GAP, RHO_B_ALPHA
-    ROUTE, GAP, RHO_B_ALPHA = a.route, a.gap, a.rho_b_alpha
+    global ROUTE, GAP, RHO_B_ALPHA, PCA_RANK
+    ROUTE, GAP, RHO_B_ALPHA, PCA_RANK = a.route, a.gap, a.rho_b_alpha, a.pca_rank
     if GAP != "retgap":
         a.suffix += f"_{GAP}"
     if RHO_B_ALPHA is not None:

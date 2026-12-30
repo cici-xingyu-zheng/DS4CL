@@ -30,6 +30,7 @@ from matplotlib.ticker import MaxNLocator
 import plot_new_fig5 as f5
 from plot_new_fig5 import f6, cell_means, RULES, RULE_COLOR, BOUNDARY, FS, SCALE_MARGIN
 from src.plot_utils import setup_rcparams, savefig_pdf
+from src.panel_common import PAPER_PCA_RANK
 
 
 def main():
@@ -46,6 +47,8 @@ def main():
     p.add_argument("--label", default="", help="prefix for the column titles, e.g. 'K=8'")
     p.add_argument("--rho-b-alpha", type=float, default=None,
                    help="bin on hat rho_b / sqrt(alpha), as plot_new_fig5.py --rho-b-alpha")
+    p.add_argument("--pca-rank", type=int, default=PAPER_PCA_RANK,
+                   help="stop unless the CSV was solved at this PCA rank (0 skips the check)")
     p.add_argument("--short-titles", action="store_true",
                    help="titles are just 'd/K shuffled' and the pair count (rows are told "
                         "apart by title colour), with a little more room between the rows")
@@ -53,6 +56,7 @@ def main():
     setup_rcparams()
     f5.GAP = "grel"
     f5.RHO_B_ALPHA = a.rho_b_alpha
+    f5.PCA_RANK = a.pca_rank
     cfg = dict(f5.DATASETS["awa2"], rho_a="rho_a", rho_b="rho_b")
     d = f5.load(a.input, cfg, a.u_lo, a.u_hi)
     nb = f6.N_GRID_BINS = a.bins
