@@ -83,8 +83,8 @@ def draw_simple(ax, df, pair, marker_size=2.2, lw=1.5):
     ax.plot(e2[0], e1[0], marker="o", ms=8, color=COLORS["uniform"], mec="none", ls="none", zorder=6)
 
 
-def fig4a(pair, stem="fig4a_tradeoff", why=None):
-    df = tr.load_dense()
+def fig4a(pair, stem="fig4a_tradeoff", why=None, rw_csv=RW_CSV, save=save_both):
+    df = tr.load_dense(rw_csv)
     per = df.groupby("pair_name").rho_a.first()
     if pair is None:
         pair = (per - per.median()).abs().idxmin()
@@ -93,7 +93,7 @@ def fig4a(pair, stem="fig4a_tradeoff", why=None):
         rank = int((per.sort_values().index == pair).argmax()) + 1
         why = (f"chosen explicitly (--pair); rho_a rank {rank} of {len(per)} ascending, i.e. the "
                f"{'highest' if rank == len(per) else 'lowest' if rank == 1 else 'rank-' + str(rank)}-rho_a pair")
-    rw = load_sweep(RW_CSV)
+    rw = load_sweep(rw_csv)
     rho_b = float(rw[rw.pair_name == pair].rho_b.iloc[0])
     adv = {r: tr.adv_at_lambda0(df, pair, r) for r in RULES}
 
@@ -121,7 +121,7 @@ def fig4a(pair, stem="fig4a_tradeoff", why=None):
     handles = [Line2D([], [], color=COLORS[r], lw=2, label=RULE_LABEL[r]) for r in tr.RULE_ORDER]
     ax.legend(handles=handles, loc="upper right", bbox_to_anchor=(0.98, 0.42), frameon=False, fontsize=8)
     fig.tight_layout()
-    save_both(fig, stem)
+    save(fig, stem)
     print(f"{stem}: pair {pair}, rho_a {per[pair]:.3f}, rho_b {rho_b:.3f}, novelty adv at default lambda {adv['novelty']:+.4f}, "
           f"residual {adv['residual']:+.4f}")
 
@@ -130,15 +130,19 @@ def fig4a(pair, stem="fig4a_tradeoff", why=None):
 # 4b
 # =====================================================================
 
-def fig4b():
-    rw = load_sweep(RW_CSV)
-    sel = load_sweep(SEL_CSV)
+def fig4b(rw_csv=RW_CSV, sel_csv=SEL_CSV, u_lo=None, stem="fig4b_matched_gap", save=save_both):
+    """u_lo=None reads the shared left edge from the two files written by
+    diagnose_gap_edge.py and plot_selection_gap.py. Returns {(mode, rule):
+    (mean, half-width, n)} on U_GRID."""
+    rw = load_sweep(rw_csv)
+    sel = load_sweep(sel_csv)
     pairs = sorted(rw.pair_name.unique(), key=sg.pair_index)
     n = len(pairs)
-    u_lo_rw = float(open(RW_U_LO).read().strip())
-    u_lo_sel = {float(a): float(b) for a, b in (l.split() for l in open(SEL_U_LO))}[0.7]
-    assert np.isclose(u_lo_rw, u_lo_sel), (u_lo_rw, u_lo_sel)
-    u_lo = u_lo_rw
+    if u_lo is None:
+        u_lo_rw = float(open(RW_U_LO).read().strip())
+        u_lo_sel = {float(a): float(b) for a, b in (l.split() for l in open(SEL_U_LO))}[0.7]
+        assert np.isclose(u_lo_rw, u_lo_sel), (u_lo_rw, u_lo_sel)
+        u_lo = u_lo_rw
     grids = {("reweight", r): gap_grid(rw, pairs, "reweight", r, 1.0, 1.0, key="G_rel") for r in RULES}
     grids.update({("select", r): sg.sel_grid(sel, pairs, 0.7, r) for r in RULES})
     LS = {"select": "-", "reweight": (0, (4, 2))}
@@ -178,7 +182,7 @@ def fig4b():
     # and clips the y tick labels on the left
     ax.legend(handles=handles, loc="upper right", fontsize=10, frameon=False, ncol=1)
     fig.tight_layout()
-    save_both(fig, "fig4b_matched_gap")
+    save(fig, stem)
 
     # window means (95% CI) on the shared window [max(0.15, u_lo), 0.6]
     lo = max(0.15, u_lo)
@@ -190,6 +194,7 @@ def fig4b():
                          f"{hwu[int(np.argmin(np.abs(U_GRID - u)))]:.4f}" for u in (0.3, 0.6))
         s = f"  {LAB[mode].replace('$', '').replace(chr(92) + 'beta', 'beta'):20s} {r:9s} {m:+.4f} +- {hw:.4f} (n = {k})   {pts}"
         print(s)
+    return stats
 
 
 # =====================================================================

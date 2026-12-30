@@ -143,9 +143,10 @@ def savefig_kw(ext):
     return {"metadata": {"CreationDate": None}} if ext == "pdf" else {}
 
 
-def save_both(fig, stem):
-    """Save as .pdf and .png; see out_dirs() for which directories receive it."""
-    for d in out_dirs(stem):
+def save_both(fig, stem, dirs=None):
+    """Save as .pdf and .png; see out_dirs() for which directories receive it
+    (or pass `dirs` to choose them)."""
+    for d in (out_dirs(stem) if dirs is None else dirs):
         os.makedirs(d, exist_ok=True)
         for ext in ("pdf", "png"):
             path = os.path.join(d, f"{stem}.{ext}")

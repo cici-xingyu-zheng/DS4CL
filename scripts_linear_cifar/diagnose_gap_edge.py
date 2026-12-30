@@ -42,12 +42,8 @@ def uniform_slope_on_grid(df, pair):
     return branch_slope_on_grid(sweep_branch(run_slice(df, pair, "reweight", "uniform", 0.0, 1.0, 0)))
 
 
-def main():
-    setup_rcparams()
-    df = load_sweep()
-    pairs = sorted(df.pair_name.unique(), key=lambda s: int(s.split("_s")[-1]))
-    n_pairs = len(pairs)
-
+def reweight_edge(df, pairs):
+    """Steps (1)-(3) for a reweighting sweep: (counts, slope median, q25, q75, u_lo, window median)."""
     # (1) n(u)
     counts = {}
     for beta in BETAS:
@@ -61,7 +57,16 @@ def main():
     q25 = np.nanpercentile(S, 25, axis=0)
     q75 = np.nanpercentile(S, 75, axis=0)
     # (3) u_lo (shared rule, reweight_common.pick_u_lo)
-    u_lo, med_win = pick_u_lo(list(counts.values()), med, n_pairs)
+    u_lo, med_win = pick_u_lo(list(counts.values()), med, len(pairs))
+    return counts, med, q25, q75, u_lo, med_win
+
+
+def main():
+    setup_rcparams()
+    df = load_sweep()
+    pairs = sorted(df.pair_name.unique(), key=lambda s: int(s.split("_s")[-1]))
+    n_pairs = len(pairs)
+    counts, med, q25, q75, u_lo, med_win = reweight_edge(df, pairs)
 
     # ---- console + csv ----
     tab = pd.DataFrame({"u": U_GRID, "slope_median": med, "slope_q25": q25, "slope_q75": q75})

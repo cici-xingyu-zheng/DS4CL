@@ -61,6 +61,18 @@ def sel_grid(df, pairs, B, rule, key="G_rel"):
     return np.stack([gap_on_grid(sel_gap(df, p, B, rule, pair_index(p)), key) for p in pairs])
 
 
+def budget_edge(df, pairs, B):
+    """Edge diagnostic at one budget: ({rule: gap grid}, {rule: n(u)}, (slope
+    median, q25, q75), u_lo, window median slope)."""
+    grids = {rule: sel_grid(df, pairs, B, rule) for rule in RULES}
+    counts = {rule: np.sum(~np.isnan(grids[rule]), axis=0) for rule in RULES}
+    S = np.stack([branch_slope_on_grid(sweep_branch(
+        run_slice(df, p, "budget", "uniform", 0.0, B, pair_index(p)))) for p in pairs])
+    slopes = (np.nanmedian(S, axis=0), np.nanpercentile(S, 25, axis=0), np.nanpercentile(S, 75, axis=0))
+    u_lo, med_win = pick_u_lo([counts[r] for r in RULES], slopes[0], len(pairs))
+    return grids, counts, slopes, u_lo, med_win
+
+
 def scalar_stats(grid, lo, hi):
     sc = window_scalar(grid, lo, hi)
     k = int(np.sum(~np.isnan(sc)))
@@ -79,13 +91,9 @@ def main():
     # ------------------------------------------------------------------
     grids, counts, slopes, u_lo, med_win = {}, {}, {}, {}, {}
     for B in BUDGETS:
+        g, c, slopes[B], u_lo[B], med_win[B] = budget_edge(df, pairs, B)
         for rule in RULES:
-            grids[(B, rule)] = sel_grid(df, pairs, B, rule)
-            counts[(B, rule)] = np.sum(~np.isnan(grids[(B, rule)]), axis=0)
-        S = np.stack([branch_slope_on_grid(sweep_branch(
-            run_slice(df, p, "budget", "uniform", 0.0, B, pair_index(p)))) for p in pairs])
-        slopes[B] = (np.nanmedian(S, axis=0), np.nanpercentile(S, 25, axis=0), np.nanpercentile(S, 75, axis=0))
-        u_lo[B], med_win[B] = pick_u_lo([counts[(B, r)] for r in RULES], slopes[B][0], n_pairs)
+            grids[(B, rule)], counts[(B, rule)] = g[rule], c[rule]
 
     tab = pd.DataFrame({"u": U_GRID})
     for B in BUDGETS:

@@ -28,9 +28,9 @@ RULE_ORDER = ["uniform"] + RULES
 # Data
 # =====================================================================
 
-def load_dense():
+def load_dense(path=SWEEP_CSV):
     """The beta = 1 reweighting curves (plus uniform) from lambda_sweep.csv."""
-    df = pd.read_csv(SWEEP_CSV)
+    df = pd.read_csv(path)
     m = (df["mode"] == "reweight") & ((df.rule == "uniform") | np.isclose(df.beta, BETA))
     cols = ["pair_name", "rho_a", "rule", "lam_ratio", "lam", "eps1", "eps2"]
     return df.loc[m, cols].reset_index(drop=True)
