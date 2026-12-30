@@ -5,7 +5,28 @@ These define the rule set and the on-disk schema that the AwA2 panel runner writ
 
 The column order is load-bearing: `CSVAppender` writes rows positionally.
 """
+import os
+
+import pandas as pd
+
 from src.reweight import U_GRID
+
+# Rank of the task PCA subspaces in every CUB-200 and AwA2 paper run: the novelty score
+# and both similarity estimates. It is the default of --pca-rank in the runners, and the
+# paper presets of the plotting scripts refuse a CSV solved at another rank.
+PAPER_PCA_RANK = 20
+
+
+def spectra_path(output: str) -> str:
+    return os.path.splitext(output)[0] + "_spectra.csv"
+
+
+def write_spectra(output: str, rows) -> str:
+    """Write the canonical correlations behind rho_a next to a solve CSV:
+    <output stem>_spectra.csv, one row per task pair (its key columns, then cc01..cck)."""
+    path = spectra_path(output)
+    pd.DataFrame(rows).to_csv(path, index=False)
+    return path
 
 # rule name -> the score column it weights by; None means uniform weights.
 # `score_a_perm` is the control: residual weights randomly permuted across samples,

@@ -19,7 +19,8 @@ Both are written on the 41-point U_GRID. Uniform rows carry the branch's
 Output: one wide row per (context, method, beta): identity columns,
 eps2_min/max of the uniform branch, branch sizes, then retgap_u00..u40,
 Grel_u00..u40, slope_u00..u40. The plot lives in
-plot_new_fig5.py.
+plot_new_fig5.py. The canonical correlations behind rho_a go to
+<output stem>_spectra.csv, one row per pair of species groups.
 
 Usage:
     PYTHONHASHSEED=0 python scripts_linear_attribute/run_matched_eps2_cub.py \\
@@ -44,6 +45,7 @@ from src.reweight import (
     branch_slope_on_grid, eps_curves,
 )
 from src.data_cub import load_class_attributes
+from src.panel_common import write_spectra
 from run_sweep_exp4_cub import CSVAppender
 from run_reweight_exp4_cub import (
     add_common_args, warn_hashseed, plan, load_features, iter_pair_contexts,
@@ -77,7 +79,8 @@ def main():
     superclasses, random_groups, qualifying, n_partners_per = plan(args)
     n_ctx = len(superclasses) * len(qualifying) * n_partners_per
     print(f"matched-eps2: {n_ctx} contexts x (1 + {len(args.rules)} x {len(args.betas)}) sweeps of "
-          f"{len(LAM_RATIOS) + 2} lambdas -> {args.output}")
+          f"{len(LAM_RATIOS) + 2} lambdas -> {args.output}; PCA rank = {args.pca_rank} "
+          f"(novelty score: {args.pca_rank if args.score_rank is None else args.score_rank})")
     if args.dry_run:
         return
     if os.path.exists(args.output):
@@ -90,6 +93,7 @@ def main():
     writer = CSVAppender(args.output, CSV_COLUMNS)
     t0, n_rows = time.time(), 0
     worst_self = 0.0
+    spectra = {}
     try:
         for ctx, p_idx in iter_pair_contexts(args, feats, superclasses, random_groups,
                                              qualifying, attributes):
@@ -102,6 +106,7 @@ def main():
             e1_0 = float((Y1t ** 2).mean())
             e2_0 = float((Y2t ** 2).mean())
             ident = ctx_identity(ctx, p_idx)
+            spectra.setdefault((ctx.supergroup_A, ctx.supergroup_B), ctx.canonical_corrs)
             ident.update(pca_rank=args.pca_rank,       # after load_features, which may clamp it
                          score_rank=args.pca_rank if args.score_rank is None else args.score_rank)
 
@@ -143,6 +148,9 @@ def main():
                     n_rows += 1
     finally:
         writer.close()
+    print(f"wrote " + write_spectra(args.output, [
+        dict(supergroup_A=a_, supergroup_B=b_, **{f"cc{j + 1:02d}": float(c) for j, c in enumerate(cc)})
+        for (a_, b_), cc in spectra.items()]))
     print(f"Done. Wrote {n_rows} rows in {time.time() - t0:.1f}s. "
           f"Uniform-vs-uniform self check: max|G| = {worst_self:.1e} (must be 0).")
 

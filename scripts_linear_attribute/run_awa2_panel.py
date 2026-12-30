@@ -27,6 +27,7 @@ import itertools
 import os
 import sys
 import time
+from types import SimpleNamespace
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))   # this folder: its own src/ and the sibling scripts
 
@@ -48,9 +49,9 @@ from src.reweight import (LAM_RATIOS, U_GRID, lambda_ref, lambda_grid, weighted_
                           eps_curves, matched_gap_pairs)
 from run_sweep_exp4_cub import (CSVAppender, SupergroupData, compute_global_pca_proj,
                                          compute_supergroup_pca, PAIR_CTX_SEED, RHO_A_THRESHOLD)
-from src.panel_common import RULES, CSV_COLUMNS, NU
+from src.panel_common import RULES, CSV_COLUMNS, NU, PAPER_PCA_RANK, write_spectra
 
-PROJ, RANK = 100, 50      # RANK is the default of --pca-rank
+PROJ, RANK = 100, PAPER_PCA_RANK      # RANK is the default of --pca-rank (the paper's 20)
 RANK_COLS = ["pca_rank", "score_rank"]   # appended to both CSV schemas, after every older column
 N_IMG_MAX = 1500          # cap on task images (train side), to keep N comparable across pairs
 CLOSENESS = ["sibling", "near", "distant", "free"]
@@ -115,7 +116,66 @@ def pick_classes(rng, clusters, closeness, n1, n2, attributes):
     return p[:n1], p[n1:n1 + n2]
 
 
-def main():
+def draw_pair(a, tried, Xtr, ytr, Xte, yte, clusters, attributes):
+    """Attempt number `tried` (1-based) of the pair stream: class subsets, sampled images
+    and the joint projection. Returns None when the attempt is rejected.
+
+    Everything is a function of (draw_id, seed_id) = divmod(tried - 1, n_seeds) and the
+    options in `a`, so a case of an earlier run can be rebuilt from the draw_id and
+    seed_id columns of its CSV (run_awa2_paired.py does that). The returned `rng` is the
+    image-sampling generator in the state draw_permutation() expects.
+    """
+    draw_id = (tried - 1) // max(a.n_seeds, 1)
+    seed_id = (tried - 1) % max(a.n_seeds, 1)
+    did = draw_id + a.draw_offset
+    drng = np.random.RandomState(2000 + did)                  # class subsets: per draw
+    rng = np.random.RandomState(900000 + 97 * did + seed_id)   # image sampling: per seed
+    modes = a.closeness_modes or CLOSENESS
+    closeness = modes[draw_id % len(modes)]
+    n1 = drng.randint(a.min_classes, a.max_classes + 1)
+    n2 = drng.randint(a.min_classes, a.max_classes + 1)
+    pick = pick_classes(drng, clusters, closeness, n1, n2, attributes)
+    if pick is None:
+        return None
+    C1, C2 = pick
+    if len(C1) < 2 or len(C2) < 2:
+        return None
+    m1 = np.isin(ytr.numpy(), C1); m2 = np.isin(ytr.numpy(), C2)
+    i1 = rng.permutation(np.nonzero(m1)[0])[:a.n_img_max]
+    i2 = rng.permutation(np.nonzero(m2)[0])[:a.n_img_max]
+    j1, j2 = np.nonzero(np.isin(yte.numpy(), C1))[0], np.nonzero(np.isin(yte.numpy(), C2))[0]
+    if len(i1) < 300 or len(i2) < 300:
+        return None
+    X1a, X2a = Xtr[i1], Xtr[i2]
+    if a.proj_dim:
+        Pp = compute_global_pca_proj(torch.cat([X1a, X2a]), a.proj_dim)
+        X1, X2 = X1a @ Pp, X2a @ Pp
+        X1t, X2t = Xte[j1] @ Pp, Xte[j2] @ Pp
+    else:
+        X1, X2 = X1a, X2a                      # raw feature space, no joint projection
+        X1t, X2t = Xte[j1], Xte[j2]
+    return SimpleNamespace(draw_id=draw_id, seed_id=seed_id, closeness=closeness, C1=C1, C2=C2,
+                           i1=i1, i2=i2, j1=j1, j2=j2, X1=X1, X2=X2, X1t=X1t, X2t=X2t,
+                           y1=ytr[i1], y2=ytr[i2], y1t=yte[j1], y2t=yte[j2], rng=rng)
+
+
+def draw_permutation(rng, K, a):
+    """The task-2 target permutation of a case: (d, der_neurons, route, tag, col_src).
+    d = number of permuted target neurons (0 = natural). Consumes `rng` right after the
+    image sampling of draw_pair()."""
+    d = 0 if rng.rand() > a.der_frac else int(rng.choice(a.der_grades))
+    der_neurons = tuple(sorted(rng.choice(K, size=d, replace=False).tolist())) if d else ()
+    route = "natural" if d == 0 else "deranged"
+    tag = "none" if d == 0 else f"d{d}:" + ",".join(map(str, der_neurons))
+    col_src = None
+    if d and a.der_kind == "column":
+        order = rng.permutation(np.array(der_neurons))
+        col_src = {int(order[i]): int(order[(i + 1) % d]) for i in range(d)}
+        tag = "col" + tag
+    return d, der_neurons, route, tag, col_src
+
+
+def build_parser():
     p = argparse.ArgumentParser()
     p.add_argument("--mode", choices=["dry", "solve"], default="dry")
     add_model_args(p, dataset="awa2")
@@ -174,13 +234,12 @@ def main():
                         "the reweighting one. Pair generation is identical either way.")
     p.add_argument("--n-rand", type=int, default=3,
                    help="independent random keep-sets per (pair, budget) in hard-selection mode")
-    a = p.parse_args()
-    if a.score_rank is None:
-        a.score_rank = a.pca_rank
-    out = a.output or f"awa2_panel_{a.mode}.csv"
-    if a.mode == "solve" and os.path.exists(out):
-        raise SystemExit(f"{out} exists; remove it first (not resumable)")
+    return p
 
+
+def load_inputs(a):
+    """Feature cache, class attributes and names, target attribute selection and class
+    clusters for the options in `a`. Sets a.output_dim when --attr-indices is given."""
     cache_path = a.cache or f"cache/dino_awa2_features_{a.model or 'dino_vits16'}.pt"
     cache = torch.load(cache_path, weights_only=False)
     Xtr, ytr = cache["train_features"].float(), cache["train_labels"]
@@ -195,10 +254,23 @@ def main():
         grp = a.group or max(groups, key=lambda g: attributes[:, groups[g]].var(0).sum())
         sel = select_top_k_attributes_by_variance(groups[grp], attributes, a.output_dim)
     clusters = class_clusters(attributes, a.n_clusters)
+    return Xtr, ytr, Xte, yte, attributes, names, grp, sel, clusters
+
+
+def main():
+    a = build_parser().parse_args()
+    if a.score_rank is None:
+        a.score_rank = a.pca_rank
+    out = a.output or f"awa2_panel_{a.mode}.csv"
+    if a.mode == "solve" and os.path.exists(out):
+        raise SystemExit(f"{out} exists; remove it first (not resumable)")
+
+    Xtr, ytr, Xte, yte, attributes, names, grp, sel, clusters = load_inputs(a)
     K = a.output_dim
     print(f"AwA2: {len(Xtr)} train / {len(Xte)} test images, D = {Xtr.shape[1]}; "
           f"target group '{grp}', K = {K}, attributes {sel}, unit_scale = {a.unit_scale}; "
-          f"projection = {'global PCA -> %d' % a.proj_dim if a.proj_dim else 'NONE (raw D)'}", flush=True)
+          f"projection = {'global PCA -> %d' % a.proj_dim if a.proj_dim else 'NONE (raw D)'}; "
+          f"PCA rank = {a.pca_rank} (novelty score: {a.score_rank})", flush=True)
 
     hs_cols = (HS_ID + ["method", "budget", "k_sel", "n_refs", "eps1_W0", "eps2_W0", "n_overlap"]
                + [f"retgap_u{k:02d}" for k in range(NU)]
@@ -207,39 +279,16 @@ def main():
               if a.mode == "solve" else None)
     rows, t0, worst_self, cond_idx, tried = [], time.time(), 0.0, 0, 0
     made = 0
+    spectra = []
     while made < a.n_pairs and tried < a.n_pairs * 20:
         tried += 1
-        draw_id = (tried - 1) // max(a.n_seeds, 1)
-        seed_id = (tried - 1) % max(a.n_seeds, 1)
-        did = draw_id + a.draw_offset
-        drng = np.random.RandomState(2000 + did)                  # class subsets: per draw
-        rng = np.random.RandomState(900000 + 97 * did + seed_id)   # image sampling: per seed
-        modes = a.closeness_modes or CLOSENESS
-        closeness = modes[draw_id % len(modes)]
-        n1 = drng.randint(a.min_classes, a.max_classes + 1)
-        n2 = drng.randint(a.min_classes, a.max_classes + 1)
-        pick = pick_classes(drng, clusters, closeness, n1, n2, attributes)
-        if pick is None:
+        pr = draw_pair(a, tried, Xtr, ytr, Xte, yte, clusters, attributes)
+        if pr is None:
             continue
-        C1, C2 = pick
-        if len(C1) < 2 or len(C2) < 2:
-            continue
-        m1 = np.isin(ytr.numpy(), C1); m2 = np.isin(ytr.numpy(), C2)
-        i1 = rng.permutation(np.nonzero(m1)[0])[:a.n_img_max]
-        i2 = rng.permutation(np.nonzero(m2)[0])[:a.n_img_max]
-        j1, j2 = np.nonzero(np.isin(yte.numpy(), C1))[0], np.nonzero(np.isin(yte.numpy(), C2))[0]
-        if len(i1) < 300 or len(i2) < 300:
-            continue
-        X1a, X2a = Xtr[i1], Xtr[i2]
-        if a.proj_dim:
-            Pp = compute_global_pca_proj(torch.cat([X1a, X2a]), a.proj_dim)
-            X1, X2 = X1a @ Pp, X2a @ Pp
-            X1t, X2t = Xte[j1] @ Pp, Xte[j2] @ Pp
-        else:
-            X1, X2 = X1a, X2a                      # raw feature space, no joint projection
-            X1t, X2t = Xte[j1], Xte[j2]
-        y1, y2 = ytr[i1], ytr[i2]
-        y1t, y2t = yte[j1], yte[j2]
+        draw_id, seed_id, closeness, rng = pr.draw_id, pr.seed_id, pr.closeness, pr.rng
+        C1, C2, i1, i2 = pr.C1, pr.C2, pr.i1, pr.i2
+        X1, X2, X1t, X2t = pr.X1, pr.X2, pr.X1t, pr.X2t
+        y1, y2, y1t, y2t = pr.y1, pr.y2, pr.y1t, pr.y2t
         Y1, Y1t = targets(y1, attributes, sel), targets(y1t, attributes, sel)
         if a.unit_scale:
             mu, sd = Y1.mean(0, keepdim=True), Y1.std(0, keepdim=True)
@@ -255,15 +304,7 @@ def main():
         lam_ref = lambda_ref(X2); lams = lambda_grid(lam_ref)
         # class -> permuted class map for the deranged route (cyclic within task 2's classes)
         cmap = np.arange(50); cmap[np.array(C2)] = np.roll(np.array(C2), 1)
-        d = 0 if rng.rand() > a.der_frac else int(rng.choice(a.der_grades))
-        der_neurons = tuple(sorted(rng.choice(K, size=d, replace=False).tolist())) if d else ()
-        route = "natural" if d == 0 else "deranged"
-        tag = "none" if d == 0 else f"d{d}:" + ",".join(map(str, der_neurons))
-        col_src = None
-        if d and a.der_kind == "column":
-            order = rng.permutation(np.array(der_neurons))
-            col_src = {int(order[i]): int(order[(i + 1) % d]) for i in range(d)}
-            tag = "col" + tag
+        d, der_neurons, route, tag, col_src = draw_permutation(rng, K, a)
         Y2 = targets(y2, attributes, sel, der_neurons, cmap, col_src)
         Y2t = targets(y2t, attributes, sel, der_neurons, cmap, col_src)
         if a.unit_scale:
@@ -290,6 +331,7 @@ def main():
                    n_shared=fx["n_shared"], alpha_fixed=fx["alpha_fixed"],
                    margin_fixed=fx["rho_b_fixed"] - fx["rho_a_fixed"] / 2, acc1_W1=np.nan, acc2_W1=np.nan,
                    pca_rank=a.pca_rank, score_rank=a.score_rank)
+        spectra.append(dict(pair=made, **{f"cc{j + 1:02d}": float(c) for j, c in enumerate(cc)}))
         health = dict(mean_score_a_norm=float(res.mean()), mean_score_c_norm=float(nov.mean()),
                       cv_score_a_norm=float(res.std() / res.mean()), cv_score_c_norm=float(nov.std() / nov.mean()),
                       eps2_W1_rel=e2_W1 / e2_0)
@@ -379,6 +421,7 @@ def main():
 
     if writer:
         writer.close()
+        print(f"wrote {write_spectra(out, spectra)}")
         print(f"Done. {cond_idx} conditions in {time.time() - t0:.1f}s -> {out}. "
               f"Uniform-vs-uniform self check: max|G| = {worst_self:.1e} (must be 0).")
         return

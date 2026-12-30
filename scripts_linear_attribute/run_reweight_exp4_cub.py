@@ -205,8 +205,8 @@ def iter_pair_contexts(args, feats, superclasses, random_groups, qualifying,
                 if (sc_A, sc_B) not in rho_a_cache:
                     set_seed(PAIR_CTX_SEED)
                     rho_a_raw, cc, _, _ = estimate_rho_a(sg_A.X_train, sg_B.X_train, k=args.pca_rank)
-                    rho_a_cache[(sc_A, sc_B)] = (estimate_rho_a_corrected(cc, args.rho_a_threshold), rho_a_raw)
-                rho_a, rho_a_raw = rho_a_cache[(sc_A, sc_B)]
+                    rho_a_cache[(sc_A, sc_B)] = (estimate_rho_a_corrected(cc, args.rho_a_threshold), rho_a_raw, cc)
+                rho_a, rho_a_raw, cc = rho_a_cache[(sc_A, sc_B)]
                 try:
                     ctx = prepare_cross_pair_context(
                         sg_A, sg_B, V1, V1_np, W1, Y1_tr, Y1_te, gA, gB, gB_idx,
@@ -215,6 +215,7 @@ def iter_pair_contexts(args, feats, superclasses, random_groups, qualifying,
                 except Exception as e:
                     print(f"\n[WARN] context failed for {sc_A}/{gA} -> {sc_B}/{gB}: {e}")
                     continue
+                ctx.canonical_corrs = cc          # the spectrum behind rho_a (one per group pair)
                 grades = getattr(args, "col_shuffle_grades", None)
                 if grades:
                     col_shuffle(ctx, grades, f"{sc_A}|{gA}|{sc_B}|{gB}|{p_idx}")
