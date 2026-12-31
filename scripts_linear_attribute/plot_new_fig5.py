@@ -86,19 +86,22 @@ def subsample(d, key, n, seed):
 
 ROUTE = "all"
 RHO_B_ALPHA = None       # --rho-b-alpha: bin on hat rho_b / sqrt(alpha), still labelled hat rho_b
-PCA_RANK = None          # --pca-rank: refuse a CSV solved at another rank (the paper presets set 20)
+PCA_RANK = None          # --pca-rank: refuse a CSV solved at another rank (the paper presets set it)
+SCORE_RANK = None        # --score-rank: the novelty-score rank the CSV must have (default: PCA_RANK)
 
 
 def check_rank(d, path):
-    """Stop unless every row of the solve CSV has pca_rank == score_rank == PCA_RANK."""
+    """Stop unless every row of the solve CSV has pca_rank == PCA_RANK and
+    score_rank == SCORE_RANK (PCA_RANK when --score-rank is not given)."""
     if not PCA_RANK:
         return
-    for col in ("pca_rank", "score_rank"):
+    for col, want in (("pca_rank", PCA_RANK), ("score_rank", SCORE_RANK or PCA_RANK)):
         found = sorted(int(v) for v in d[col].unique()) if col in d.columns else "no such column"
-        if found != [PCA_RANK]:
-            sys.exit(f"{path}: {col} is {found}, expected {PCA_RANK}.\n"
-                     f"Solve it again with --pca-rank {PCA_RANK}, or pass --pca-rank <rank of this file> "
-                     f"(0 to skip the check) to plot it as it is.")
+        if found != [want]:
+            sys.exit(f"{path}: {col} is {found}, expected {want}.\n"
+                     f"Solve it again with --pca-rank {PCA_RANK} --score-rank {SCORE_RANK or PCA_RANK}, or pass "
+                     f"--pca-rank / --score-rank with the ranks of this file (--pca-rank 0 skips the check) "
+                     f"to plot it as it is.")
 
 
 def load(path, cfg, u_lo, u_hi, mean_u_lo=None):
@@ -382,6 +385,9 @@ def main():
     p.add_argument("--pca-rank", type=int, default=None,
                    help="stop unless the CSVs were solved with this PCA rank for the novelty score and "
                         f"both similarity estimates (the --panel presets set {PAPER_PCA_RANK}; 0 skips the check)")
+    p.add_argument("--score-rank", type=int, default=None,
+                   help="novelty-score rank the CSVs must have (default: --pca-rank); for files solved "
+                        "with different ranks for the score and the similarity estimates")
     p.add_argument("--rho-b-alpha", type=float, default=None,
                    help="correct the rho_b under-estimate: hat rho_b ~ sqrt(alpha) rho_b, so "
                         "bin (and classify conflict) on hat rho_b / sqrt(alpha). Adds a "
@@ -402,8 +408,8 @@ def main():
         """Path of a main figure: the paper name with --panel, else named from the options."""
         return os.path.join(a.figdir, f"{panel_name}.pdf" if panel_name else default_name)
 
-    global ROUTE, GAP, RHO_B_ALPHA, PCA_RANK
-    ROUTE, GAP, RHO_B_ALPHA, PCA_RANK = a.route, a.gap, a.rho_b_alpha, a.pca_rank
+    global ROUTE, GAP, RHO_B_ALPHA, PCA_RANK, SCORE_RANK
+    ROUTE, GAP, RHO_B_ALPHA, PCA_RANK, SCORE_RANK = a.route, a.gap, a.rho_b_alpha, a.pca_rank, a.score_rank
     if GAP != "retgap":
         a.suffix += f"_{GAP}"
     if RHO_B_ALPHA is not None:

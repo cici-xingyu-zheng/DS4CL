@@ -89,7 +89,7 @@ from src.panel_common import PAPER_PCA_RANK
 DEFAULT_METHODS = ["random", "score_a_norm", "score_c_norm", "score_d_norm"]
 DEFAULT_BUDGETS = [0.05, 0.1, 0.2, 0.3, 0.5, 0.7, 1.0]
 DEFAULT_N_SEEDS = 5
-DEFAULT_PCA_RANK = PAPER_PCA_RANK      # 20, the paper's rank (was 50; pass --pca-rank for older runs)
+DEFAULT_PCA_RANK = PAPER_PCA_RANK      # the paper's rank, 50 (pass --pca-rank for the rank-20 or rank-10 runs)
 DEFAULT_OUTPUT_DIM = 8
 DEFAULT_N_PARTNERS = 5
 DEFAULT_PARTNER_SEED = 42

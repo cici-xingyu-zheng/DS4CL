@@ -49,6 +49,8 @@ def main():
                    help="bin on hat rho_b / sqrt(alpha), as plot_new_fig5.py --rho-b-alpha")
     p.add_argument("--pca-rank", type=int, default=PAPER_PCA_RANK,
                    help="stop unless the CSV was solved at this PCA rank (0 skips the check)")
+    p.add_argument("--score-rank", type=int, default=None,
+                   help="novelty-score rank the CSV must have (default: --pca-rank)")
     p.add_argument("--short-titles", action="store_true",
                    help="titles are just 'd/K shuffled' and the pair count (rows are told "
                         "apart by title colour), with a little more room between the rows")
@@ -57,6 +59,7 @@ def main():
     f5.GAP = "grel"
     f5.RHO_B_ALPHA = a.rho_b_alpha
     f5.PCA_RANK = a.pca_rank
+    f5.SCORE_RANK = a.score_rank
     cfg = dict(f5.DATASETS["awa2"], rho_a="rho_a", rho_b="rho_b")
     d = f5.load(a.input, cfg, a.u_lo, a.u_hi)
     nb = f6.N_GRID_BINS = a.bins

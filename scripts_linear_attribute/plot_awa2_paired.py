@@ -56,19 +56,23 @@ def load(results, K, rank):
     solve = os.path.join(results, f"awa2_reweight_k{K}.csv")
     u = pd.read_csv(solve, usecols=["pair", "method", "t", "rho_a", "classes", "pca_rank", "score_rank"])
     if rank and not ((u.pca_rank == rank).all() and (u.score_rank == rank).all()):
-        sys.exit(f"{solve}: solved at rank {sorted(u.pca_rank.unique())} / {sorted(u.score_rank.unique())}, "
+        sys.exit(f"{solve}: solved at rank {sorted(map(int, u.pca_rank.unique()))} / {sorted(map(int, u.score_rank.unique()))}, "
                  f"expected {rank} (--pca-rank)")
     u = u[u.method == "uniform"].reset_index(drop=True)
     cc = pd.read_csv(spectra_path(solve))
     assert (cc.pair.to_numpy() == u.pair.to_numpy()).all(), "spectra and solve list different cases"
     spec = cc.drop(columns="pair").to_numpy()
+    if rank and spec.shape[1] != rank:
+        sys.exit(f"{spectra_path(solve)}: {spec.shape[1]} canonical correlations per case, expected {rank} (--pca-rank)")
     thr = np.array([c[c > 0.3].mean() if (c > 0.3).any() else 0.0 for c in spec])
     assert np.max(np.abs(thr - u.rho_a)) < 2e-6, "the spectra do not reproduce rho_a"
     u["S"] = np.mean(spec ** 2, axis=1)
     u["Q"] = pd.qcut(u.S, 4, labels=False) + 1                 # quartiles over ALL cases
     u["Qt"] = pd.qcut(u.rho_a, 4, labels=False) + 1
     d = pd.read_csv(os.path.join(results, f"awa2_paired_k{K}.csv"))
-    assert (d.outputs == K).all() and (not rank or (d.pca_rank == rank).all())
+    assert (d.outputs == K).all()
+    if rank and not ((d.pca_rank == rank).all() and (d.score_rank == rank).all()):
+        sys.exit(f"awa2_paired_k{K}.csv: replayed at another rank than {rank} (--pca-rank)")
     assert set(d.pair) == set(u.pair[u.t == K]), "paired file and solve disagree on the fully permuted cases"
     d = d.merge(u[["pair", "S", "Q", "Qt", "classes"]], on="pair")
     for x in ("res", "nov", "rb"):

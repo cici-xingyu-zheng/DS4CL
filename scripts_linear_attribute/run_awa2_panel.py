@@ -51,7 +51,7 @@ from run_sweep_exp4_cub import (CSVAppender, SupergroupData, compute_global_pca_
                                          compute_supergroup_pca, PAIR_CTX_SEED, RHO_A_THRESHOLD)
 from src.panel_common import RULES, CSV_COLUMNS, NU, PAPER_PCA_RANK, write_spectra
 
-PROJ, RANK = 100, PAPER_PCA_RANK      # RANK is the default of --pca-rank (the paper's 20)
+PROJ, RANK = 100, PAPER_PCA_RANK      # RANK is the default of --pca-rank (the paper's 50)
 RANK_COLS = ["pca_rank", "score_rank"]   # appended to both CSV schemas, after every older column
 N_IMG_MAX = 1500          # cap on task images (train side), to keep N comparable across pairs
 CLOSENESS = ["sibling", "near", "distant", "free"]

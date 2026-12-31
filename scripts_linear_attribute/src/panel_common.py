@@ -11,10 +11,12 @@ import pandas as pd
 
 from src.reweight import U_GRID
 
-# Rank of the task PCA subspaces in every CUB-200 and AwA2 paper run: the novelty score
-# and both similarity estimates. It is the default of --pca-rank in the runners, and the
-# paper presets of the plotting scripts refuse a CSV solved at another rank.
-PAPER_PCA_RANK = 20
+# Rank of the task PCA subspaces in every CUB-200 and AwA2 paper run: the leading 50
+# principal components of a task's features (in the 100-dimensional projected space)
+# define the novelty score and both similarity estimates. It is the default of --pca-rank
+# in the runners (--score-rank follows it), and the paper presets of the plotting and
+# table scripts refuse a CSV solved at another rank or a spectrum of another length.
+PAPER_PCA_RANK = 50
 
 
 def spectra_path(output: str) -> str:

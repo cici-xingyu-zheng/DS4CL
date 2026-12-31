@@ -20,7 +20,8 @@ every estimator:
 The same estimators and the same alpha are used for every dataset. Panels, windows,
 the sqrt(2) factor of rho_b_hat and the fixed 3,000-pair AwA2 subsample are those of
 plot_new_fig5.py. CIFAR-100 is included when results/reweight/pair_spectra.csv exists
-(scripts_linear_cifar/save_pair_spectra.py).
+(scripts_linear_cifar/save_pair_spectra.py); it keeps its own rank, 20 in 768
+dimensions, while the attribute panels are at --pca-rank in 100 dimensions.
 
 Needs the solve CSVs and their *_spectra.csv in results/attribute/.
 Writes results/attribute_tables/estimator_comparison.csv and .md.
@@ -95,13 +96,16 @@ def attribute_panel(results, key, fn, ref, sub_n, rank):
     path = os.path.join(results, fn)
     d = pd.read_csv(path)
     if rank and not ((d.pca_rank == rank).all() and (d.score_rank == rank).all()):
-        sys.exit(f"{path}: solved at rank {sorted(d.pca_rank.unique())} / {sorted(d.score_rank.unique())}, "
+        sys.exit(f"{path}: solved at rank {sorted(map(int, d.pca_rank.unique()))} / {sorted(map(int, d.score_rank.unique()))}, "
                  f"expected {rank} (--pca-rank)")
     if sub_n:
         d, _ = subsample(d, key, sub_n, 0)
     d["g"] = window_scalar(d[G].to_numpy(), U_LO, U_HI)
     budgets = sorted(d.budget.unique()) if "budget" in d.columns else [None]
     spec = pd.read_csv(spectra_path(path))
+    n_cc = sum(c.startswith("cc") for c in spec.columns)
+    if rank and n_cc != rank:
+        sys.exit(f"{spectra_path(path)}: {n_cc} canonical correlations per pair, expected {rank} (--pca-rank)")
     tables = {}
     for B in budgets:
         db = d if B is None else d[d.budget == B]
