@@ -83,10 +83,14 @@ trained only on its own task.
 | `cil_full_tables.md` | all tables of that run |
 | `cil_full_epochs_cil.png`, `cil_full_epochs_til.png` | class- and task-incremental accuracy per epoch |
 | `cil_full_avg_cil.png`, `cil_full_avg_til.png` | average accuracy per stage |
+| `cil_controls_report.md` | two-task CIL class-composition controls: setup and findings |
+| `cil_controls_tables.md` | all tables of the 30-sequence controls run |
+| `cil_controls.png` | new-task CIL accuracy, task-1 vs task-2 MSE and GPM gradient retained |
 
-The reports name the branches the runs were made on (`gpm-test`, `cil-test`);
-this branch contains both. The raw results (`results/nonlinear/proj_full/`,
-`results/nonlinear/cil_full/`) are not tracked.
+The reports name the branches the runs were made on (`gpm-test`, `cil-test`,
+`zihan-explore-gpm-cil`); this branch contains all three. The raw results
+(`results/nonlinear/proj_full/`, `results/nonlinear/cil_full/`,
+`results/nonlinear/cil_controls/`) are not tracked.
 
 ## Commands
 
