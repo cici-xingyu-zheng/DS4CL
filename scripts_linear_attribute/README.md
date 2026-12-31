@@ -22,12 +22,14 @@ class-level attributes through a shared linear head.
   The paired panel uses all 960 fully permuted cases at both output sizes.
 
 Features are projected to 100 dimensions by a global PCA before any pair-level
-computation. The Task 1 subspace is the top $`k = 20`$ principal components,
-used for the novelty score and for both similarity estimators, the same rank
-as on CIFAR-100. It is the default of `--pca-rank` in both runners
-(`PAPER_PCA_RANK` in `src/panel_common.py`), the commands below pass it
-explicitly, and every result CSV records it as `pca_rank` and `score_rank`.
-The plotting scripts stop if a CSV was solved at another rank.
+computation, and the shared head reads all 100. The Task 1 subspace is the
+top $`k = 50`$ principal components, used for the novelty score and for both
+similarity estimators (`--pca-rank 50 --score-rank 50`). 50 is the default of
+`--pca-rank` in both runners (`PAPER_PCA_RANK` in `src/panel_common.py`) and
+`--score-rank` follows it; the commands below pass both explicitly, and every
+result CSV records them as `pca_rank` and `score_rank`. The plotting and table
+scripts stop if a CSV was solved at other ranks or a spectra file does not
+hold 50 canonical correlations per pair.
 $`\hat\rho_a`$ (the mean of the canonical correlations above 0.3),
 $`\hat\rho_b`$, the solve and $`G_{\rm rel}`$ are defined as in the
 [CIFAR-100 README](../scripts_linear_cifar/README.md). The heatmaps show
@@ -81,9 +83,10 @@ uses Python's string hash. Runtimes are on an 8-core laptop CPU.
 
 ```bash
 CUB="--cub-dir data/CUB_200_2011/CUB_200_2011 --model dino_vits16 --random \
-     --n-random-groups 100 --n-partners 2 --min-group-size 15 --pca-rank 20"
+     --n-random-groups 100 --n-partners 2 --min-group-size 15 --pca-rank 50 --score-rank 50"
 AWA="--mode solve --awa-dir data/Animals_with_Attributes2 --der-kind column --der-frac 0.8 \
-     --n-seeds 2 --min-classes 3 --max-classes 10 --draw-offset 1000 --n-pairs 5000 --pca-rank 20"
+     --n-seeds 2 --min-classes 3 --max-classes 10 --draw-offset 1000 --n-pairs 5000 \
+     --pca-rank 50 --score-rank 50"
 R=results/attribute
 
 # Fig. 5b: CUB-200, 8 outputs (~1 min)
@@ -177,8 +180,8 @@ Quartiles are cut on all 5,000 cases before the fully permuted ones are picked.
 
 How far it goes: the output permutation is a paired intervention; feature
 overlap is observed, not set. The quartiles differ in how the class subsets
-were drawn (264 of the 267 cases in the top quartile draw both tasks from one
-attribute cluster, against 1 of 223 in the bottom one), cases share classes, and
+were drawn (265 of the 267 cases in the top quartile draw both tasks from one
+attribute cluster, against 4 of 221 in the bottom one), cases share classes, and
 the two panels are the same cases. The trend across quartiles is descriptive,
 and no interval that treats cases as independent is drawn.
 `results/attribute_tables/` holds the numbers: `awa2_paired_summary.csv` (also
@@ -203,14 +206,37 @@ for every dataset. CIFAR-100 is included from
 (`scripts_linear_cifar/save_pair_spectra.py`, needs the CIFAR-100 feature
 cache; its output is committed).
 
-## Rank 10 (first arXiv version)
+## Other ranks
 
-The first arXiv version used rank 10 on CUB-200 and AwA2. To reproduce those
-figures as published, check out commit `661ebed` and follow its README. On the
-current code the same solves are `--pca-rank 10` in `$CUB` and `$AWA`, written
-to other file names; pass `--pca-rank 10` after `--panel` to
-`plot_new_fig5.py` (and to `plot_colmix_levels.py`) to plot them. Fig. 9 does
-not depend on this choice: its simulation fixes the rank with `--k 20`.
+**Rank 20.** The previous state of this repository (commit `fde6219`) used rank
+20 for the novelty score and both estimators. On the current code the same
+solves are `--pca-rank 20 --score-rank 20` in `$CUB` and `$AWA`; write them to
+another folder (`--output`), then pass `--results <folder> --pca-rank 20` after
+`--panel` to `plot_new_fig5.py`, and `--pca-rank 20` to
+`plot_colmix_levels.py`, `plot_awa2_paired.py` and
+`compare_similarity_estimators.py`. Without those flags the scripts refuse the
+files.
+
+**Rank 10.** An older state (commit `661ebed`, tag `arxiv-v1`) used rank 10 for
+both; `--pca-rank 10 --score-rank 10` gives those solves.
+
+**The figures of the first arXiv version** were not made with one rank setting,
+and this repository does not reproduce them panel for panel:
+
+- the reweighting panels (Figs. 5b, 5c, 18a, 18b, 19) used 10 principal
+  components for the novelty score and 50 for the two similarity estimates
+  (`--pca-rank 50 --score-rank 10`; plot such files with
+  `--pca-rank 50 --score-rank 10`);
+- the hard-selection panel (Fig. 17) used 50 for both, on 1,250 cases, with the
+  gap normalised by the Task 1 error of the zero head instead of
+  $`G_{\rm rel}`$.
+
+The panels here all use one protocol: 50 for both, $`G_{\rm rel}`$ averaged over
+$`u \in [0.4, 0.6]`$, 6 x 6 bins, cells under 5 pairs blank, and for Figs. 5c and
+17 the same fixed 3,000 of the 5,000 cases.
+
+Fig. 9 does not depend on any of this: its simulation fixes the rank with
+`--k 20`.
 
 ## Fig. 9: estimator calibration
 

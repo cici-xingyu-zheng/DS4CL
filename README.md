@@ -1,9 +1,12 @@
 # Data Selection for Continual Learning: A Theoretical Analysis of Sample Scoring under Task Similarity
 
 Code for [arXiv:2612.21719](https://arxiv.org/abs/2612.21719). This revision
-uses PCA rank 20 for the CUB-200 and AwA2 experiments and adds a paired
-AwA2 output-permutation analysis. For the original rank-10 experiments,
-see [the earlier code at `661ebed`](https://github.com/cici-xingyu-zheng/DS4CL/tree/661ebedda73a34b97442804b64acd34ddcaee3fa).
+uses PCA rank 50 for the CUB-200 and AwA2 experiments, for the novelty score
+and both similarity estimates, and adds a paired AwA2 output-permutation
+analysis. Earlier states of the code used rank 20
+([`fde6219`](https://github.com/cici-xingyu-zheng/DS4CL/tree/fde6219085d9bf3323cbdda3bd23d1858f97df1a))
+and rank 10
+([`661ebed`](https://github.com/cici-xingyu-zheng/DS4CL/tree/661ebedda73a34b97442804b64acd34ddcaee3fa)).
 
 ```bibtex
 @article{zheng2026dataselection,
@@ -63,10 +66,12 @@ paired AwA2 panel), which are pdf only. Panels 1a-c and 5a are schematics with
 no script. The full commands, with the runs each plot needs, are in the folder
 READMEs linked at the end.
 
-The CUB-200 and AwA2 figures (5b, 5c, 17, 18a, 18b, 19) use PCA rank 20 for the
-novelty score and both similarity estimates, as CIFAR-100 does. The first arXiv
-version used rank 10 there; commit `661ebed` reproduces it (see the
-[attribute README](scripts_linear_attribute/README.md#rank-10-first-arxiv-version)).
+The CUB-200 and AwA2 figures (5b, 5c, 17, 18a, 18b, 19) and the paired panel use
+the top 50 principal components of each task, in the 100-dimensional projected
+feature space, for the novelty score and both similarity estimates. CIFAR-100
+keeps rank 20 in 768 dimensions. How to rerun the rank-20 and rank-10
+configurations, and how the figures of the first arXiv version were made, is in
+the [attribute README](scripts_linear_attribute/README.md#other-ranks).
 
 ## Quick start
 
