@@ -4,7 +4,7 @@ Branch `zihan-explore-gpm-cil`, exploratory. 30 two-task CIFAR-100 sequences (`r
 trained on NVIDIA A100-PCIE-40GB GPUs across two resumed jobs: 10-sequence pilot
 (job `33742240`, node `n13`, 3 h 56 min, exit 0) extended to 30 sequences
 (job `33804679`, node `n04`, 7 h 53 min, exit 0).
-Figure: `cil_controls.png`. All tables: `cil_controls_tables.md`.
+Figures: `cil_controls.png` (training dynamics), `cil_controls_findings.png` (four-panel quantitative findings). All tables: `cil_controls_tables.md`.
 Raw results: `results/nonlinear/cil_controls/` (not tracked).
 
 ## Question and setup

@@ -86,6 +86,7 @@ trained only on its own task.
 | `cil_controls_report.md` | two-task CIL class-composition controls: setup and findings |
 | `cil_controls_tables.md` | all tables of the 30-sequence controls run |
 | `cil_controls.png` | new-task CIL accuracy, task-1 vs task-2 MSE and GPM gradient retained |
+| `cil_controls_findings.png` | four-panel summary of matched-loss G_rel, class-imbalance collapse, TIL vs CIL bias and gradient-utility quadrant |
 
 The reports name the branches the runs were made on (`gpm-test`, `cil-test`,
 `zihan-explore-gpm-cil`); this branch contains all three. The raw results
@@ -156,6 +157,9 @@ keeps the original 25-output CIL head. Run from the repository root.
 out=results/nonlinear/cil_controls
 python scripts_nonlinear/run_cil_controls.py --output "$out/epochs.csv" --n-seqs 10
 python scripts_nonlinear/plot_cil_controls.py --input "$out/epochs.csv" --outdir "$out"
+python scripts_nonlinear/plot_cil_controls_findings.py \
+    --epochs "$out/epochs.csv" --matched "$out/matched_loss.csv" \
+    --output exploration/cil_controls_findings.png
 ```
 
 Use `--n-seqs 30` with the same CSV to extend the pilot. Completed sequences
