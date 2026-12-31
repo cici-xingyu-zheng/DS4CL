@@ -148,35 +148,48 @@ def optimal_bias_metrics(l1: torch.Tensor, y1: torch.Tensor,
         else:
             merged.append((cur_lo, cur_hi, int(idx)))
 
-    def closest_to_zero(a: float, b: float) -> float:
-        # Interval is (a, b] (or (-inf, b] / (a, +inf)); 0 is inside iff a < 0 <= b.
+    def closest_dist_to_zero(a: float, b: float) -> float:
+        # Distance from 0 to half-open optimal interval (a, b].
         if a < 0.0 <= b:
             return 0.0
         if b < 0.0:
-            return b
-        return a
+            return abs(b)
+        return abs(a)
+
+    def valid_point_closest_to_zero(a: float, b: float) -> float:
+        # Strictly attaining bias inside (a, b] closest to 0 (safe in both float64 & float32).
+        if a < 0.0 <= b:
+            return 0.0
+        if b < 0.0:
+            # Closed right endpoint b attains the optimum (m1 + b <= 0).
+            return float(b)
+        # Open left endpoint a >= 0: step strictly inside (a, b].
+        eps = 1e-5 * max(1.0, abs(a))
+        if np.isfinite(b):
+            return float(min(a + eps, 0.5 * (a + b)))
+        return float(a + 1.0)
 
     # Pick the maximal optimal interval closest to 0 (if 0 is already optimal, picks the one containing 0).
     best_interval = min(
         merged,
-        key=lambda iv: (abs(closest_to_zero(iv[0], iv[1])),
+        key=lambda iv: (closest_dist_to_zero(iv[0], iv[1]),
                         abs(0.5 * (iv[0] + iv[1])) if np.isfinite(iv[0]) and np.isfinite(iv[1]) else np.inf),
     )
-    b_lo, b_hi, rep_idx = best_interval
-    b_closest = closest_to_zero(b_lo, b_hi)
+    b_lo, b_hi, _ = best_interval
     b0_is_optimal = bool(np.isclose(avg_b0, best_val, atol=1e-12, rtol=0.0))
-    if b0_is_optimal:
-        b_closest = 0.0
+    b_closest = 0.0 if b0_is_optimal else valid_point_closest_to_zero(b_lo, b_hi)
     if np.isfinite(b_lo) and np.isfinite(b_hi):
         b_mid = 0.5 * (b_lo + b_hi)
     else:
         b_mid = b_closest
 
-    # If b=0 is already optimal, report the b=0 (cil1, cil2) pair; else the representative optimal interval.
-    if b0_is_optimal:
-        c1_best, c2_best = cil1_b0, cil2_b0
-    else:
-        c1_best, c2_best = float(cil1_all[rep_idx]), float(cil2_all[rep_idx])
+    # Recompute (cil1, cil2) directly at the chosen attaining bias `b_closest`
+    # so the reported accuracies and bias are guaranteed 100% self-consistent.
+    c1_arr, c2_arr = bias_sweep_curve(l1, y1, l2, y2, np.array([b_closest], dtype=np.float64), c=c)
+    c1_best, c2_best = float(c1_arr[0]), float(c2_arr[0])
+    assert np.isclose(0.5 * (c1_best + c2_best), best_val, atol=1e-12), (
+        f"Chosen bias {b_closest} in ({b_lo}, {b_hi}] gave avg {(c1_best + c2_best)/2} != {best_val}"
+    )
 
     pareto_auc = (float(np.trapezoid(cil1_all, cil2_all))
                   if hasattr(np, "trapezoid") else float(np.trapz(cil1_all, cil2_all)))
@@ -445,6 +458,8 @@ def analyze(input_csv: Path, outdir: Path, epoch: int = 50,
         10,
     ))
     seqs = sorted(ep_df["seq_name"].unique(), key=lambda x: int(x.split("_s")[1]) if "_s" in x else 0)
+    if not probe_df.empty and "seq_name" in probe_df:
+        probe_df = probe_df[probe_df["seq_name"].isin(seqs)].copy()
 
     margin_rows = []
     quart_rows = []

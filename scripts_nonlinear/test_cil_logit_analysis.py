@@ -77,6 +77,45 @@ class CilLogitAnalysisTests(unittest.TestCase):
         self.assertAlmostEqual(opt["oracle_best_b_mid"], 1.0)
         self.assertAlmostEqual(opt["oracle_best_b_closest_zero"], 0.0)
 
+        # Open left endpoint case: m1 = -4, m2 = -1 -> optimal interval is (1, 4].
+        # Returned bias must be strictly > 1 (valid in both float64 & float32 argmax!).
+        l1_p = l1.clone()
+        l1_p[0, 0], l1_p[0, 5] = 4.0, 0.0    # m1 = -4
+        l2_p = l2.clone()
+        l2_p[0, 0], l2_p[0, 5] = 1.0, 0.0    # m2 = -1
+        opt_p = optimal_bias_metrics(l1_p, y1, l2_p, y2, c=5)
+        self.assertFalse(opt_p["b0_is_optimal"])
+        self.assertAlmostEqual(opt_p["oracle_best_b_lo"], 1.0)
+        self.assertAlmostEqual(opt_p["oracle_best_b_hi"], 4.0)
+        b_star = opt_p["oracle_best_b_closest_zero"]
+        self.assertGreater(b_star, 1.0)
+        self.assertLessEqual(b_star, 4.0)
+        # Verify explicit float32 PyTorch argmax at b_star matches reported (cil1, cil2) == (1, 1).
+        shift = torch.zeros(25, dtype=torch.float32)
+        shift[5:10] = float(b_star)
+        self.assertEqual(int((l1_p + shift)[0, :10].argmax()), 0)
+        self.assertEqual(int((l2_p + shift)[0, :10].argmax()), 5)
+        self.assertAlmostEqual(opt_p["oracle_cil1_best"], 1.0)
+        self.assertAlmostEqual(opt_p["oracle_cil2_best"], 1.0)
+
+        # Merged adjacent optimal intervals: 2 samples per task with (cil1, cil2) = (1, 0.5) on (0.5, 1]
+        # and (0.5, 1) on (1, 2], both giving avg = 0.75. Reported (cil1, cil2) must match b_star.
+        l1_m = torch.full((2, 25), -10.0)
+        l1_m[0, 0], l1_m[0, 5] = 1.0, 0.0   # m1 = -1 -> crit 1.0
+        l1_m[1, 0], l1_m[1, 5] = 2.0, 0.0   # m1 = -2 -> crit 2.0
+        l2_m = torch.full((2, 25), -10.0)
+        l2_m[0, 0], l2_m[0, 5] = 0.5, 0.0   # m2 = -0.5 -> crit 0.5
+        l2_m[1, 0], l2_m[1, 5] = 1.0, 0.0   # m2 = -1.0 -> crit 1.0
+        y_m = torch.zeros(2, dtype=torch.long)
+        opt_m = optimal_bias_metrics(l1_m, y_m, l2_m, y_m, c=5)
+        self.assertAlmostEqual(opt_m["oracle_best_b_lo"], 0.5)
+        self.assertAlmostEqual(opt_m["oracle_best_b_hi"], 2.0)
+        c1_chk, c2_chk = bias_sweep_curve(l1_m, y_m, l2_m, y_m,
+                                          np.array([opt_m["oracle_best_b_closest_zero"]]), c=5)
+        self.assertAlmostEqual(opt_m["oracle_cil1_best"], float(c1_chk[0]), places=12)
+        self.assertAlmostEqual(opt_m["oracle_cil2_best"], float(c2_chk[0]), places=12)
+        self.assertAlmostEqual(0.5 * (opt_m["oracle_cil1_best"] + opt_m["oracle_cil2_best"]), 0.75)
+
         # Shifted case: m1 = 1, m2 = 5 -> optimal interval is (-5, -1], closest point to 0 is -1.
         l1_s = l1.clone()
         l1_s[0, 0], l1_s[0, 5] = 0.0, 1.0
@@ -87,6 +126,8 @@ class CilLogitAnalysisTests(unittest.TestCase):
         self.assertAlmostEqual(opt_s["oracle_best_b_lo"], -5.0)
         self.assertAlmostEqual(opt_s["oracle_best_b_hi"], -1.0)
         self.assertAlmostEqual(opt_s["oracle_best_b_closest_zero"], -1.0)
+        self.assertAlmostEqual(opt_s["oracle_cil1_best"], 1.0)
+        self.assertAlmostEqual(opt_s["oracle_cil2_best"], 1.0)
 
     def test_matched_cil_envelope_invariant_to_per_sequence_shifts(self):
         # Two sequences with perfect separation shifted by opposite offsets (+5 and -5):
@@ -122,26 +163,55 @@ class CilLogitAnalysisTests(unittest.TestCase):
     def test_resume_preserves_sequences_beyond_n_seqs(self):
         with tempfile.TemporaryDirectory() as td:
             logits_dir = Path(td)
-            all_names = [f"randseq_s{i}" for i in range(30)]
-            results = pd.DataFrame({"seq_name": all_names, "val": range(30)})
-            probes = pd.DataFrame({"seq_name": all_names, "val": range(30)})
-            # Create .pt files for all 30 EXCEPT randseq_s2.
-            for name in all_names:
-                if name != "randseq_s2":
-                    (logits_dir / f"{name}.pt").write_bytes(b"ok")
+            sels = ("random_bal", "novelty_bal")
+            epochs_later = 2
+            all_names = [f"randseq_s{i}" for i in range(15)]
 
-            res_f, pr_f, valid = rla.filter_complete_sequences(results, probes, logits_dir)
-            # All 20 sequences beyond --n-seqs 10 must be preserved; only randseq_s2 dropped.
-            self.assertEqual(len(valid), 29)
-            self.assertNotIn("randseq_s2", valid)
-            for i in range(10, 30):
+            ep_rows, pr_rows = [], []
+            good_payload = {
+                "logits": {
+                    f"{sel}__{proj}": {
+                        "task1": torch.zeros(epochs_later + 1, 2, 25),
+                        "task2": torch.zeros(epochs_later + 1, 2, 25),
+                    }
+                    for sel in sels for proj in ("off", "gpm")
+                }
+            }
+            for name in all_names:
+                for sel in sels:
+                    for proj in ("off", "gpm"):
+                        pr_rows.append({"seq_name": name, "selection": sel, "projection": proj})
+                        for ep in range(epochs_later + 1):
+                            ep_rows.append({"seq_name": name, "selection": sel, "projection": proj, "epoch": ep})
+                if name != "randseq_s2":
+                    torch.save(good_payload, logits_dir / f"{name}.pt")
+
+            results = pd.DataFrame(ep_rows)
+            probes = pd.DataFrame(pr_rows)
+            # Corrupt s3 (missing one epoch row), s4 (missing one probe row), s5 (truncated .pt logits).
+            results = results[~((results["seq_name"] == "randseq_s3") & (results["epoch"] == 2) &
+                                (results["selection"] == "random_bal") & (results["projection"] == "off"))]
+            probes = probes[~((probes["seq_name"] == "randseq_s4") &
+                              (probes["selection"] == "novelty_bal") & (probes["projection"] == "gpm"))]
+            bad_payload = {"logits": {"random_bal__off": {"task1": torch.zeros(1, 2, 25),
+                                                          "task2": torch.zeros(1, 2, 25)}}}
+            torch.save(bad_payload, logits_dir / "randseq_s5.pt")
+
+            res_f, pr_f, valid = rla.filter_complete_sequences(
+                results, probes, logits_dir, expected_selections=sels, epochs_later=epochs_later,
+            )
+            # s2, s3, s4, s5 must be rejected; all remaining 11 (including s10..s14 beyond n_seqs=10) kept!
+            for bad in ("randseq_s2", "randseq_s3", "randseq_s4", "randseq_s5"):
+                self.assertNotIn(bad, valid)
+            for i in range(10, 15):
                 self.assertIn(f"randseq_s{i}", valid)
+            self.assertEqual(len(valid), 11)
             self.assertEqual(set(res_f["seq_name"]), valid)
             self.assertEqual(set(pr_f["seq_name"]), valid)
 
             seqs_10 = [{"name": f"randseq_s{i}"} for i in range(10)]
             todo = [s["name"] for s in seqs_10 if s["name"] not in valid]
-            self.assertEqual(todo, ["randseq_s2"])
+            self.assertEqual(todo, ["randseq_s2", "randseq_s3", "randseq_s4", "randseq_s5"])
 
     def test_margin_auroc_perfect_and_inverted(self):
         m1 = torch.tensor([-3.0, -2.0, -1.0])

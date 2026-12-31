@@ -331,18 +331,58 @@ def sidecar_paths(output: Path):
     return probe_csv, logits_dir
 
 
-def filter_complete_sequences(results: pd.DataFrame, probes: pd.DataFrame, logits_dir: Path):
-    """Retain every complete sequence present in results & probes with a saved .pt file.
+def filter_complete_sequences(results: pd.DataFrame, probes: pd.DataFrame, logits_dir: Path,
+                              expected_selections=DEFAULT_SELECTIONS, epochs_later: int = 50):
+    """Retain every complete, uncorrupted sequence across ALL existing rows.
 
-    Evaluated across ALL existing sequence names (not just the current --n-seqs
+    Verifies that each sequence has:
+      1. the complete (selection, projection, epoch) grid in `results` (no missing/duplicate rows),
+      2. the complete (selection, projection) grid in `probes` (no missing/duplicate rows),
+      3. a readable `{seq}.pt` containing all expected condition logits of length `epochs_later + 1`.
+
+    Evaluated across all existing sequence names (not just the requested --n-seqs
     prefix), so rerunning with a smaller --n-seqs never drops later sequences.
     """
     done_ep = set(results["seq_name"]) if (not results.empty and "seq_name" in results) else set()
     done_pr = set(probes["seq_name"]) if (not probes.empty and "seq_name" in probes) else set()
-    valid = {
-        name for name in (done_ep & done_pr)
-        if (logits_dir / f"{name}.pt").exists()
-    }
+
+    expected_conds = [(sel, proj) for sel in expected_selections for proj in ("off", "gpm")]
+    expected_ep_keys = {(sel, proj, ep) for sel, proj in expected_conds for ep in range(epochs_later + 1)}
+    expected_pr_keys = set(expected_conds)
+    expected_pt_keys = {f"{sel}__{proj}" for sel, proj in expected_conds}
+
+    valid = set()
+    for name in (done_ep & done_pr):
+        ep_sub = results[results["seq_name"] == name]
+        if len(ep_sub) != len(expected_ep_keys):
+            continue
+        if set(zip(ep_sub["selection"], ep_sub["projection"], ep_sub["epoch"])) != expected_ep_keys:
+            continue
+
+        pr_sub = probes[probes["seq_name"] == name]
+        if len(pr_sub) != len(expected_pr_keys):
+            continue
+        if set(zip(pr_sub["selection"], pr_sub["projection"])) != expected_pr_keys:
+            continue
+
+        pt_path = logits_dir / f"{name}.pt"
+        if not pt_path.exists():
+            continue
+        try:
+            payload = torch.load(pt_path, map_location="cpu", weights_only=False)
+            logits_map = payload.get("logits", {})
+            if not expected_pt_keys.issubset(logits_map.keys()):
+                continue
+            if not all(
+                logits_map[k]["task1"].shape[0] == epochs_later + 1
+                and logits_map[k]["task2"].shape[0] == epochs_later + 1
+                for k in expected_pt_keys
+            ):
+                continue
+        except Exception:
+            continue
+        valid.add(name)
+
     if not results.empty and "seq_name" in results:
         results = results[results["seq_name"].isin(valid)].copy()
     if not probes.empty and "seq_name" in probes:
@@ -368,7 +408,11 @@ def main():
                                               for k, v in config.items())):
         raise ValueError("Output configuration differs. Use a new --output path.")
 
-    results, probes, valid_done = filter_complete_sequences(results, probes, logits_dir)
+    results, probes, valid_done = filter_complete_sequences(
+        results, probes, logits_dir,
+        expected_selections=args.selections,
+        epochs_later=args.epochs_later,
+    )
     seqs = make_sequences(args.n_seqs, N_TASKS, C, pair_seed=0)
     todo = [seq for seq in seqs if seq["name"] not in valid_done]
     if not todo:
