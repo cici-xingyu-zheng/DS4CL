@@ -7,6 +7,10 @@ trained on NVIDIA A100-PCIE-40GB GPUs across two resumed jobs: 10-sequence pilot
 Figures: `cil_controls.png` (training dynamics), `cil_controls_findings.png` (four-panel quantitative findings). All tables: `cil_controls_tables.md`.
 Raw results: `results/nonlinear/cil_controls/` (not tracked).
 
+![Four-panel quantitative findings](cil_controls_findings.png)
+
+![Training dynamics across 30 sequences](cil_controls.png)
+
 ## Question and setup
 
 Does novelty selection change task-1 retention under Gradient Projection Memory (GPM) once

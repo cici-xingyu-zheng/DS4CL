@@ -159,7 +159,7 @@ python scripts_nonlinear/run_cil_controls.py --output "$out/epochs.csv" --n-seqs
 python scripts_nonlinear/plot_cil_controls.py --input "$out/epochs.csv" --outdir "$out"
 python scripts_nonlinear/plot_cil_controls_findings.py \
     --epochs "$out/epochs.csv" --matched "$out/matched_loss.csv" \
-    --output exploration/cil_controls_findings.png
+    --output "$out/cil_controls_findings.png"
 ```
 
 Use `--n-seqs 30` with the same CSV to extend the pilot. Completed sequences

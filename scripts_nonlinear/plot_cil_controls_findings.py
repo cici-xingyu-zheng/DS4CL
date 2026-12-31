@@ -3,14 +3,15 @@
 
 Reads `epochs.csv` and `matched_loss.csv` produced by `run_cil_controls.py` and
 `plot_cil_controls.py`, and writes a 2x2 summary figure covering:
-  A. Matched-loss relative retention gain G_rel (no projection vs GPM 0.95)
-     across global, balanced and count-matched controls.
-  B. Class-imbalance effect on epoch-50 task-2 CIL accuracy under GPM 0.95.
+  A. Paired matched-loss relative retention gain G_rel (no projection vs GPM
+     0.95) across global, balanced and count-matched controls, restricted to
+     sequences reaching the target under both projection settings.
+  B. Class-imbalance effect on task-2 CIL accuracy under GPM 0.95.
   C. Inter-task competition under GPM 0.95: paired TIL vs CIL task-2 accuracy
      for balanced random vs balanced novelty.
   D. Gradient-utility quadrant under GPM 0.95: per-sequence change in gradient
-     energy retained vs change in task-2 CIL and TIL accuracy (balanced novelty
-     minus balanced random).
+     energy retained (epochs 1..E) vs change in task-2 CIL and TIL accuracy at
+     epoch E (balanced novelty minus balanced random).
 """
 
 import argparse
@@ -40,13 +41,13 @@ def sem(values) -> float:
 
 def set_style():
     plt.rcParams.update({
-        "font.size": 9.5,
-        "axes.titlesize": 10.5,
+        "font.size": 9.3,
+        "axes.titlesize": 9.8,
         "axes.titleweight": "bold",
-        "axes.labelsize": 9.5,
-        "xtick.labelsize": 8.8,
-        "ytick.labelsize": 8.8,
-        "legend.fontsize": 8.2,
+        "axes.labelsize": 9.3,
+        "xtick.labelsize": 8.6,
+        "ytick.labelsize": 8.6,
+        "legend.fontsize": 8.0,
         "axes.spines.top": False,
         "axes.spines.right": False,
         "axes.linewidth": 0.9,
@@ -58,8 +59,8 @@ def set_style():
     })
 
 
-def panel_a_matched_grel(ax, ml: pd.DataFrame, target: float, n_seqs: int):
-    """Panel A: matched-loss G_rel for off vs GPM across all three comparisons."""
+def panel_a_matched_grel(ax, ml: pd.DataFrame, target: float, ep0_mse1: float, n_seqs: int):
+    """Panel A: paired matched-loss G_rel for off vs GPM across all three comparisons."""
     sub = ml[np.isclose(ml["mse_current"], target)].copy()
     sub["grel_pct"] = 100.0 * sub["gain"] / sub["control_mse_task1"]
 
@@ -72,20 +73,38 @@ def panel_a_matched_grel(ax, ml: pd.DataFrame, target: float, n_seqs: int):
     width = 0.34
     rng = np.random.default_rng(0)
 
-    for j, (proj, label, color, offset) in enumerate([
+    # Strictly pair sequences that reach the target under BOTH off and gpm.
+    paired_vals = {"off": [], "gpm": []}
+    for ctrl, meth, _ in specs:
+        d = sub[(sub["control"] == ctrl) & (sub["method"] == meth)]
+        wide = d.pivot(index="seq_name", columns="projection", values="grel_pct")
+        wide = wide.reindex(columns=["off", "gpm"]).dropna()
+        paired_vals["off"].append(wide["off"].to_numpy())
+        paired_vals["gpm"].append(wide["gpm"].to_numpy())
+
+    all_y = [v for proj in ("off", "gpm") for arr in paired_vals[proj] for v in arr]
+    ymax = max(58.0, float(np.max(all_y)) + 12.0) if all_y else 20.0
+    ymin = min(-8.0, float(np.min(all_y)) - 4.0) if all_y else -8.0
+
+    for proj, label, color, offset in [
         ("off", "No projection", C_BLUE, -width / 2),
         ("gpm", "GPM 0.95", C_ORANGE, width / 2),
-    ]):
+    ]:
         means, sems, ns, pos_counts = [], [], [], []
-        for i, (ctrl, meth, _) in enumerate(specs):
-            vals = sub[(sub["projection"] == proj) & (sub["control"] == ctrl) & (sub["method"] == meth)]["grel_pct"].to_numpy()
-            means.append(np.mean(vals) if len(vals) else np.nan)
+        for i, vals in enumerate(paired_vals[proj]):
+            n = len(vals)
+            ns.append(n)
+            if n == 0:
+                means.append(np.nan)
+                sems.append(np.nan)
+                pos_counts.append(0)
+                continue
+            means.append(float(np.mean(vals)))
             sems.append(sem(vals))
-            ns.append(len(vals))
             pos_counts.append(int(np.sum(vals > 0)))
-            jitter = rng.uniform(-width * 0.24, width * 0.24, size=len(vals))
+            jitter = rng.uniform(-width * 0.24, width * 0.24, size=n)
             ax.scatter(
-                np.full(len(vals), x[i] + offset) + jitter,
+                np.full(n, x[i] + offset) + jitter,
                 vals,
                 s=14,
                 color=color,
@@ -94,9 +113,10 @@ def panel_a_matched_grel(ax, ml: pd.DataFrame, target: float, n_seqs: int):
                 zorder=2,
             )
 
-        bars = ax.bar(
+        plot_means = [0.0 if np.isnan(m) else m for m in means]
+        ax.bar(
             x + offset,
-            means,
+            plot_means,
             width=width * 0.92,
             color=color,
             alpha=0.22,
@@ -105,25 +125,30 @@ def panel_a_matched_grel(ax, ml: pd.DataFrame, target: float, n_seqs: int):
             label=label,
             zorder=1,
         )
-        ax.errorbar(
-            x + offset,
-            means,
-            yerr=sems,
-            fmt="none",
-            ecolor="#222222",
-            elinewidth=1.2,
-            capsize=3,
-            zorder=4,
-        )
-        for i, (bar, m, se, n, npos) in enumerate(zip(bars, means, sems, ns, pos_counts)):
-            if proj == "off":
-                txt = f"+{m:.1f}%\n({npos}/{n})"
-                y_pos = m + se + 2.0
-            else:
-                txt = f"+{m:.1f}%\n({npos}/{n})"
-                y_pos = max(m + se, 0.0) + 2.0
-                # Keep label above highest gpm scatter point if close
-                vals = sub[(sub["projection"] == proj) & (sub["control"] == specs[i][0]) & (sub["method"] == specs[i][1])]["grel_pct"].to_numpy()
+        valid_idx = [i for i, n in enumerate(ns) if n > 0]
+        if valid_idx:
+            ax.errorbar(
+                x[valid_idx] + offset,
+                [means[i] for i in valid_idx],
+                yerr=[sems[i] for i in valid_idx],
+                fmt="none",
+                ecolor="#222222",
+                elinewidth=1.2,
+                capsize=3,
+                zorder=4,
+            )
+
+        for i, (m, se, n, npos) in enumerate(zip(means, sems, ns, pos_counts)):
+            if n == 0:
+                ax.text(
+                    x[i] + offset, 1.5, "n = 0",
+                    ha="center", va="bottom", fontsize=7.5, color="#666666",
+                )
+                continue
+            txt = f"{m:+.1f}%\n({npos}/{n})"
+            y_pos = max(m + se, 0.0) + 2.0
+            if proj == "gpm":
+                vals = paired_vals[proj][i]
                 y_pos = max(y_pos, float(np.percentile(vals, 85)) + 1.8)
             ax.text(
                 x[i] + offset,
@@ -141,12 +166,13 @@ def panel_a_matched_grel(ax, ml: pd.DataFrame, target: float, n_seqs: int):
     ax.set_xticks(x)
     ax.set_xticklabels([s[2] for s in specs])
     ax.set_ylabel(r"Relative retention gain $G_{\mathrm{rel}}$ (%)")
-    ax.set_title(f"A. Matched-loss retention gain (Task-2 MSE = {target:g})", loc="left")
-    ax.set_ylim(-8, 62)
-    ax.legend(frameon=True, facecolor="white", framealpha=0.9, loc="upper right")
+    ax.set_title(f"A. Paired matched-loss retention gain (Task-2 MSE = {target:g})", loc="left")
+    ax.set_ylim(ymin, ymax)
+    ax.legend(frameon=True, facecolor="white", framealpha=0.92, loc="upper right")
     ax.text(
         0.02, 0.96,
-        f"n = {n_seqs} sequences (n reached shown)\nGPM Task-1 MSE sits near ep-0 floor (0.00107)",
+        f"Paired sequences reaching target (out of {n_seqs})\n"
+        f"GPM Task-1 MSE sits near ep-0 floor ({ep0_mse1:.5f})",
         transform=ax.transAxes,
         va="top", ha="left", fontsize=7.5, color="#444444",
     )
@@ -162,7 +188,6 @@ def panel_b_imbalance(ax, ep: pd.DataFrame, epoch: int):
     rbal = d[d["selection"] == "random_bal"]["test_cil_current"]
     nbal = d[d["selection"] == "novelty_bal"]["test_cil_current"]
 
-    # Vertical connectors between matched-count pairs for each sequence
     for seq in nov.index:
         x_val = nov.loc[seq, "min_class"]
         ax.plot(
@@ -184,7 +209,6 @@ def panel_b_imbalance(ax, ep: pd.DataFrame, epoch: int):
         label="Novelty + GPM", zorder=4,
     )
 
-    # Balanced reference at x = 350
     ax.axvline(350, color="#999999", linestyle=":", linewidth=1.0, zorder=0)
     ax.errorbar(
         345, rbal.mean(), yerr=sem(rbal),
@@ -199,26 +223,27 @@ def panel_b_imbalance(ax, ep: pd.DataFrame, epoch: int):
         label=f"Balanced novelty + GPM ({nbal.mean():.3f})", zorder=5,
     )
 
-    r_nov, _ = pearsonr(nov["min_class"], nov["test_cil_current"])
-    rho_nov, _ = spearmanr(nov["min_class"], nov["test_cil_current"])
-    r_mat, _ = pearsonr(mat["min_class"], mat["test_cil_current"])
-    rho_mat, _ = spearmanr(mat["min_class"], mat["test_cil_current"])
-
-    ax.text(
-        0.98, 0.34,
-        f"Novelty: r = {r_nov:+.2f}, ρ = {rho_nov:+.2f}\n"
-        f"Count-matched: r = {r_mat:+.2f}, ρ = {rho_mat:+.2f}",
-        transform=ax.transAxes,
-        ha="right", va="bottom", fontsize=7.8, color="#222222",
-        bbox=dict(boxstyle="round,pad=0.3", facecolor="white", edgecolor="#cccccc", alpha=0.92),
-    )
+    if len(nov) > 2 and nov["min_class"].nunique() > 1:
+        r_nov, _ = pearsonr(nov["min_class"], nov["test_cil_current"])
+        rho_nov, _ = spearmanr(nov["min_class"], nov["test_cil_current"])
+        r_mat, _ = pearsonr(mat["min_class"], mat["test_cil_current"])
+        rho_mat, _ = spearmanr(mat["min_class"], mat["test_cil_current"])
+        ax.text(
+            0.98, 0.34,
+            f"Novelty: r = {r_nov:+.2f}, ρ = {rho_nov:+.2f}\n"
+            f"Count-matched: r = {r_mat:+.2f}, ρ = {rho_mat:+.2f}",
+            transform=ax.transAxes,
+            ha="right", va="bottom", fontsize=7.8, color="#222222",
+            bbox=dict(boxstyle="round,pad=0.3", facecolor="white", edgecolor="#cccccc", alpha=0.92),
+        )
 
     ax.set_xlabel("Smallest class count in task-2 subset (out of 500)")
     ax.set_ylabel(f"Task-2 CIL test accuracy (epoch {epoch})")
-    ax.set_title("B. Class imbalance drives task-2 collapse under GPM", loc="left")
+    ax.set_title("B. Class imbalance contributes to impaired new-task learning", loc="left")
     ax.set_xlim(0, 380)
-    ax.set_ylim(0.71, 1.015)
-    ax.legend(frameon=True, facecolor="white", framealpha=0.92, loc="lower right", fontsize=7.7)
+    ymin = min(0.71, float(min(nov["test_cil_current"].min(), mat["test_cil_current"].min())) - 0.03)
+    ax.set_ylim(ymin, 1.015)
+    ax.legend(frameon=True, facecolor="white", framealpha=0.92, loc="lower right", fontsize=7.6)
 
 
 def panel_c_til_vs_cil(ax, ep: pd.DataFrame, epoch: int):
@@ -232,9 +257,12 @@ def panel_c_til_vs_cil(ax, ep: pd.DataFrame, epoch: int):
         ("All-class (CIL)", piv_cil, 1.45, 2.17),
     ]
 
+    all_vals = []
     for title, piv, x0, x1 in groups:
         y0 = piv["random_bal"].to_numpy()
         y1 = piv["novelty_bal"].to_numpy()
+        all_vals.extend(y0)
+        all_vals.extend(y1)
         diff = y1 - y0
         n_down = int(np.sum(diff < -1e-12))
         n_tot = len(diff)
@@ -263,30 +291,30 @@ def panel_c_til_vs_cil(ax, ep: pd.DataFrame, epoch: int):
     ax.set_xticks([0.0, 0.72, 1.45, 2.17])
     ax.set_xticklabels(["Bal.\nrandom", "Bal.\nnovelty", "Bal.\nrandom", "Bal.\nnovelty"])
     ax.set_xlim(-0.32, 2.49)
-    ax.set_ylim(0.77, 1.055)
+    ymin = min(0.77, float(np.min(all_vals)) - 0.025)
+    ax.set_ylim(ymin, 1.055)
     ax.set_ylabel(f"Task-2 test accuracy (epoch {epoch})")
     ax.set_title("C. Balanced controls isolate inter-task CIL bias", loc="left")
 
 
 def panel_d_gradient_quadrant(ax, ep: pd.DataFrame, epoch: int):
-    """Panel D: Δ gradient retained vs Δ Task-2 CIL and TIL accuracy (Bal. novelty − Bal. random)."""
+    """Panel D: Δ gradient retained (epochs 1..E) vs Δ Task-2 CIL and TIL accuracy at epoch E."""
     gpm = ep[ep["projection"] == "gpm"]
-    gk = gpm[gpm["epoch"] >= 1].groupby(["seq_name", "selection"])["grad_kept"].mean().unstack()
+    gk = gpm[(gpm["epoch"] >= 1) & (gpm["epoch"] <= epoch)].groupby(["seq_name", "selection"])["grad_kept"].mean().unstack()
     eE = gpm[gpm["epoch"] == epoch].pivot(index="seq_name", columns="selection")
 
     dgk_pct = 100.0 * (gk["novelty_bal"] - gk["random_bal"])
     dcil_pct = 100.0 * (eE["test_cil_current"]["novelty_bal"] - eE["test_cil_current"]["random_bal"])
     dtil_pct = 100.0 * (eE["test_til_current"]["novelty_bal"] - eE["test_til_current"]["random_bal"])
 
-    # Lightly shade bottom-right quadrant (+gradient, -accuracy)
-    xmin, xmax = -0.15, max(2.15, float(dgk_pct.max()) + 0.15)
+    xmin = min(-0.15, float(dgk_pct.min()) - 0.15)
+    xmax = max(2.15, float(dgk_pct.max()) + 0.15)
     ymin = min(-6.5, float(dcil_pct.min()) - 0.6)
-    ymax = max(2.5, float(dtil_pct.max()) + 0.8)
+    ymax = max(2.5, float(max(dtil_pct.max(), dcil_pct.max())) + 0.8)
     ax.axvspan(0.0, xmax, ymin=0.0, ymax=(0.0 - ymin) / (ymax - ymin), color=C_ORANGE, alpha=0.06, zorder=0)
     ax.axvline(0.0, color="#333333", linewidth=0.9, linestyle="--", zorder=1)
     ax.axhline(0.0, color="#333333", linewidth=0.9, linestyle="--", zorder=1)
 
-    # Connect each sequence's TIL and CIL deltas vertically
     for x_v, y_c, y_t in zip(dgk_pct, dcil_pct, dtil_pct):
         ax.plot([x_v, x_v], [y_c, y_t], color="#cccccc", linewidth=0.7, zorder=1)
 
@@ -302,13 +330,17 @@ def panel_d_gradient_quadrant(ax, ep: pd.DataFrame, epoch: int):
     )
 
     n_q4 = int(((dgk_pct > 0) & (dcil_pct < 0)).sum())
-    r_cil, _ = pearsonr(dgk_pct, dcil_pct)
-    rho_cil, _ = spearmanr(dgk_pct, dcil_pct)
+    stats_lines = [
+        "Bal. novelty − Bal. random (GPM)",
+        f"More gradient, worse CIL: {n_q4}/{len(dgk_pct)} seqs",
+    ]
+    if len(dgk_pct) > 2 and dgk_pct.nunique() > 1:
+        r_cil, _ = pearsonr(dgk_pct, dcil_pct)
+        rho_cil, _ = spearmanr(dgk_pct, dcil_pct)
+        stats_lines.append(f"ΔCIL vs Δgrad: r = {r_cil:+.2f}, ρ = {rho_cil:+.2f}")
     ax.text(
         0.97, 0.72,
-        f"Bal. novelty − Bal. random (GPM)\n"
-        f"More gradient, worse CIL: {n_q4}/{len(dgk_pct)} seqs\n"
-        f"ΔCIL vs Δgrad: r = {r_cil:+.2f}, ρ = {rho_cil:+.2f}",
+        "\n".join(stats_lines),
         transform=ax.transAxes,
         ha="right", va="top", fontsize=7.8, color="#222222",
         bbox=dict(boxstyle="round,pad=0.3", facecolor="white", edgecolor="#cccccc", alpha=0.92),
@@ -316,10 +348,10 @@ def panel_d_gradient_quadrant(ax, ep: pd.DataFrame, epoch: int):
 
     ax.set_xlim(xmin, xmax)
     ax.set_ylim(ymin, ymax)
-    ax.set_xlabel("Δ Gradient energy retained, epochs 1..50 (pp)")
+    ax.set_xlabel(f"Δ Gradient energy retained, epochs 1..{epoch} (pp)")
     ax.set_ylabel(f"Δ Task-2 accuracy, epoch {epoch} (pp)")
-    ax.set_title("D. More gradient retained does not aid CIL", loc="left")
-    ax.legend(frameon=True, facecolor="white", framealpha=0.92, loc="upper right", fontsize=7.9)
+    ax.set_title("D. Higher gradient retention does not guarantee better learning", loc="left")
+    ax.legend(frameon=True, facecolor="white", framealpha=0.92, loc="upper right", fontsize=7.8)
 
 
 def main():
@@ -327,17 +359,20 @@ def main():
     p.add_argument("--epochs", required=True, type=Path, help="Path to epochs.csv")
     p.add_argument("--matched", required=True, type=Path, help="Path to matched_loss.csv")
     p.add_argument("--output", required=True, type=Path, help="Output PNG/PDF path")
-    p.add_argument("--target", type=float, default=0.01, help="Matched Task-2 MSE target for Panel A")
+    p.add_argument("--target", type=float, default=0.02, help="Matched Task-2 MSE target for Panel A")
     p.add_argument("--epoch", type=int, default=50, help="Task-2 epoch for Panels B, C, D")
     args = p.parse_args()
 
     ep = pd.read_csv(args.epochs)
     ml = pd.read_csv(args.matched)
+    if args.epoch not in set(ep["epoch"]) or args.epoch < 1:
+        p.error(f"--epoch {args.epoch} must be a trained epoch present in {args.epochs}")
     n_seqs = ep["seq_name"].nunique()
+    ep0_mse1 = float(ep[ep["epoch"] == 0].groupby("seq_name")["mse_task1"].first().mean())
 
     set_style()
-    fig, axes = plt.subplots(2, 2, figsize=(11.6, 8.2), constrained_layout=True)
-    panel_a_matched_grel(axes[0, 0], ml, args.target, n_seqs)
+    fig, axes = plt.subplots(2, 2, figsize=(12.2, 8.2), constrained_layout=True)
+    panel_a_matched_grel(axes[0, 0], ml, args.target, ep0_mse1, n_seqs)
     panel_b_imbalance(axes[0, 1], ep, args.epoch)
     panel_c_til_vs_cil(axes[1, 0], ep, args.epoch)
     panel_d_gradient_quadrant(axes[1, 1], ep, args.epoch)
