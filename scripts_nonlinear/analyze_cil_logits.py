@@ -2,17 +2,27 @@
 """Step 1 + Step 2 post-hoc analysis and plotting for CIL logit-competition runs.
 
 Reads the outputs of `run_cil_logit_analysis.py` (no retraining required):
-  - `{input}`               epoch metrics CSV
-  - `{stem}_probe.csv`      final-epoch representation vs readout swap CSV
+  - `{input}`                epoch metrics CSV
+  - `{stem}_probe.csv`       final-epoch representation vs readout swap CSV
   - `{stem}_logits/{seq}.pt` per-sequence labels, test novelty scores and logits
 
+Step 2 uses test labels to sweep a scalar task-2 logit bias `b` and is therefore
+explicitly an **Oracle post-hoc bias correction** diagnostic (measuring whether
+novelty improves inter-task discrimination beyond a scalar shift, not a
+validation-tuned algorithm).
+
 Writes to `--outdir`:
-  - `margin_summary.csv`      per-sequence inter-task margin m(x) statistics & AUROC
-  - `novelty_quartiles.csv`   task-2 margin & CIL broken down by epoch-0 novelty quartile
-  - `bias_sweep_summary.csv`  exact post-hoc optimal scalar bias b*, max avg CIL, Pareto AUC
-  - `bias_sweep_curves.csv`   bias-swept (CIL_2(b), CIL_1(b)) curves along a shared b grid
-  - `cil_logit_analysis.png`  2x2 diagnostic figure (margins, bias-sweep Pareto curves,
-                              novelty-quartile breakdown, readout/representation probes)
+  - `margin_summary.csv`       per-sequence inter-task margin m(x) statistics & AUROC
+  - `novelty_quartiles.csv`    task-2 margin & CIL broken down by epoch-0 novelty quartile
+  - `bias_sweep_summary.csv`   exact oracle optimal bias interval, closest-to-zero optimal
+                               bias, max avg CIL and exact Pareto AUC
+  - `matched_cil_curves.csv`   per-sequence oracle Pareto upper envelope CIL_1(CIL_2)
+                               on a shared Task-2 CIL grid (invariant to per-sequence shifts)
+  - `matched_cil_summary.csv`  paired oracle Task-1 CIL comparisons at canonical Task-2 CIL
+                               targets (0.50 .. 0.95)
+  - `bias_sweep_curves.csv`    raw bias-swept (CIL_2(b), CIL_1(b)) along a shared b grid
+  - `cil_logit_analysis.png`   2x2 diagnostic figure (margins, per-sequence matched-CIL_2
+                               oracle Pareto curves, novelty-quartile breakdown, head-swap)
 """
 
 import argparse
@@ -37,6 +47,7 @@ C_BLUE = "#0072B2"
 C_ORANGE = "#D55E00"
 C_GREY = "#666666"
 C_TEAL = "#009E73"
+DEFAULT_CIL2_TARGETS = (0.50, 0.70, 0.80, 0.85, 0.90, 0.95)
 
 
 def sem(values) -> float:
@@ -63,61 +74,128 @@ def bias_sweep_curve(l1: torch.Tensor, y1: torch.Tensor,
     return cil1, cil2
 
 
-def optimal_bias_metrics(l1: torch.Tensor, y1: torch.Tensor,
-                         l2: torch.Tensor, y2: torch.Tensor,
-                         c: int = C) -> dict:
-    """Exact post-hoc optimal scalar bias b*, max avg CIL and Pareto AUC.
-
-    Evaluates every exact step interval induced by the threshold crossings b = -m(x),
-    so the reported optimum and Pareto AUC have zero grid discretization error.
-    """
+def _exact_bias_intervals(l1: torch.Tensor, y1: torch.Tensor,
+                          l2: torch.Tensor, y2: torch.Tensor,
+                          c: int = C):
+    """Exact piecewise-constant intervals (lo, hi] and corresponding (cil1, cil2)."""
     m1 = compute_margin(l1, c).detach().cpu().double().numpy()
     m2 = compute_margin(l2, c).detach().cpu().double().numpy()
     til1_ok = (l1[:, :c].argmax(dim=1).cpu().numpy() == y1.cpu().numpy())
     til2_ok = (l2[:, c:2 * c].argmax(dim=1).cpu().numpy() == y2.cpu().numpy())
 
+    crits = np.unique(np.concatenate([-m1, -m2]))
+    if len(crits) == 0:
+        lo = np.array([-np.inf])
+        hi = np.array([np.inf])
+        eval_b = np.array([0.0])
+    else:
+        lo = np.concatenate([[-np.inf], crits])
+        hi = np.concatenate([crits, [np.inf]])
+        mids = 0.5 * (crits[:-1] + crits[1:]) if len(crits) > 1 else np.array([], dtype=np.float64)
+        eval_b = np.concatenate([[crits[0] - 1.0], mids, [crits[-1] + 1.0]])
+
+    t1_ok = np.sort(-m1[til1_ok])
+    t2_ok = np.sort(-m2[til2_ok])
+    # Exact tie convention: C1 wins when b <= -m1 (t1_ok >= b), C2 wins when b > -m2 (t2_ok < b).
+    cil1_all = (len(t1_ok) - np.searchsorted(t1_ok, eval_b, side="left")) / len(m1)
+    cil2_all = np.searchsorted(t2_ok, eval_b, side="left") / len(m2)
+    return m1, m2, til1_ok, til2_ok, lo, hi, cil1_all, cil2_all
+
+
+def matched_cil_envelope(cil2_all: np.ndarray, cil1_all: np.ndarray,
+                         c2_grid: np.ndarray) -> np.ndarray:
+    """Exact upper envelope CIL_1(c) = max { CIL_1(b) : CIL_2(b) >= c } on `c2_grid`.
+
+    Returns NaN where c > max(cil2_all) (unreachable by any scalar task-2 bias).
+    Invariant to any per-sequence scalar shift of the task-2 logits.
+    """
+    out = np.full(len(c2_grid), np.nan, dtype=np.float64)
+    if len(cil2_all) == 0:
+        return out
+    max_c2 = float(cil2_all[-1])
+    reachable = c2_grid <= max_c2 + 1e-12
+    if not np.any(reachable):
+        return out
+    idx = np.searchsorted(cil2_all, np.clip(c2_grid[reachable] - 1e-12, 0.0, max_c2), side="left")
+    idx = np.clip(idx, 0, len(cil1_all) - 1)
+    out[reachable] = cil1_all[idx]
+    return out
+
+
+def optimal_bias_metrics(l1: torch.Tensor, y1: torch.Tensor,
+                         l2: torch.Tensor, y2: torch.Tensor,
+                         c: int = C) -> dict:
+    """Exact Oracle post-hoc bias metrics: optimal interval, closest-to-zero b*, max avg CIL, Pareto AUC."""
+    m1, m2, til1_ok, til2_ok, lo, hi, cil1_all, cil2_all = _exact_bias_intervals(l1, y1, l2, y2, c)
+
     til1 = float(til1_ok.mean())
     til2 = float(til2_ok.mean())
     cil1_b0 = float((til1_ok & (m1 <= 0.0)).mean())
     cil2_b0 = float((til2_ok & (m2 > 0.0)).mean())
-
-    # All exact critical biases where any sample's task assignment flips.
-    crits = np.unique(np.concatenate([-m1, -m2]))
-    if len(crits) == 0:
-        eval_b = np.array([0.0])
-    else:
-        mids = 0.5 * (crits[:-1] + crits[1:]) if len(crits) > 1 else np.array([], dtype=np.float64)
-        eval_b = np.concatenate([[crits[0] - 1.0], mids, [crits[-1] + 1.0]])
-
-    # Vectorized exact evaluation via sorting (O((N1+N2) log(N1+N2))).
-    t1_ok = np.sort(-m1[til1_ok])   # task-1 correct samples flip off when b > t1
-    t2_ok = np.sort(-m2[til2_ok])   # task-2 correct samples flip on when b > t2
-    # cil1(b): fraction of all N1 with til1_ok and b <= -m1  (i.e. t1_ok >= b)
-    cil1_all = (len(t1_ok) - np.searchsorted(t1_ok, eval_b, side="left")) / len(m1)
-    # cil2(b): fraction of all N2 with til2_ok and b > -m2   (i.e. t2_ok < b)
-    cil2_all = np.searchsorted(t2_ok, eval_b, side="left") / len(m2)
+    avg_b0 = 0.5 * (cil1_b0 + cil2_b0)
 
     avg_all = 0.5 * (cil1_all + cil2_all)
     best_val = float(avg_all.max())
-    best_candidates = np.flatnonzero(np.isclose(avg_all, best_val, atol=1e-12, rtol=0.0))
-    # Break ties by picking the bias closest to 0.
-    best_idx = best_candidates[int(np.argmin(np.abs(eval_b[best_candidates])))]
+    opt_mask = np.isclose(avg_all, best_val, atol=1e-12, rtol=0.0)
+    opt_indices = np.flatnonzero(opt_mask)
 
-    # Exact area under the (CIL_2(b), CIL_1(b)) Pareto curve as b increases.
-    # Since cil2_all is non-decreasing and cil1_all is non-increasing, trapezoid is exact.
-    pareto_auc = float(np.trapezoid(cil1_all, cil2_all)) if hasattr(np, "trapezoid") else float(np.trapz(cil1_all, cil2_all))
+    # Merge contiguous optimal intervals (lo_k, hi_k] into maximal intervals.
+    merged = []
+    for idx in opt_indices:
+        cur_lo, cur_hi = float(lo[idx]), float(hi[idx])
+        if merged and np.isclose(merged[-1][1], cur_lo, atol=1e-12, rtol=0.0):
+            merged[-1] = (merged[-1][0], cur_hi, merged[-1][2])
+        else:
+            merged.append((cur_lo, cur_hi, int(idx)))
+
+    def closest_to_zero(a: float, b: float) -> float:
+        # Interval is (a, b] (or (-inf, b] / (a, +inf)); 0 is inside iff a < 0 <= b.
+        if a < 0.0 <= b:
+            return 0.0
+        if b < 0.0:
+            return b
+        return a
+
+    # Pick the maximal optimal interval closest to 0 (if 0 is already optimal, picks the one containing 0).
+    best_interval = min(
+        merged,
+        key=lambda iv: (abs(closest_to_zero(iv[0], iv[1])),
+                        abs(0.5 * (iv[0] + iv[1])) if np.isfinite(iv[0]) and np.isfinite(iv[1]) else np.inf),
+    )
+    b_lo, b_hi, rep_idx = best_interval
+    b_closest = closest_to_zero(b_lo, b_hi)
+    b0_is_optimal = bool(np.isclose(avg_b0, best_val, atol=1e-12, rtol=0.0))
+    if b0_is_optimal:
+        b_closest = 0.0
+    if np.isfinite(b_lo) and np.isfinite(b_hi):
+        b_mid = 0.5 * (b_lo + b_hi)
+    else:
+        b_mid = b_closest
+
+    # If b=0 is already optimal, report the b=0 (cil1, cil2) pair; else the representative optimal interval.
+    if b0_is_optimal:
+        c1_best, c2_best = cil1_b0, cil2_b0
+    else:
+        c1_best, c2_best = float(cil1_all[rep_idx]), float(cil2_all[rep_idx])
+
+    pareto_auc = (float(np.trapezoid(cil1_all, cil2_all))
+                  if hasattr(np, "trapezoid") else float(np.trapz(cil1_all, cil2_all)))
 
     return {
         "til1": til1,
         "til2": til2,
         "cil1_b0": cil1_b0,
         "cil2_b0": cil2_b0,
-        "avg_cil_b0": 0.5 * (cil1_b0 + cil2_b0),
-        "best_b": float(eval_b[best_idx]),
-        "cil1_best": float(cil1_all[best_idx]),
-        "cil2_best": float(cil2_all[best_idx]),
-        "avg_cil_best": best_val,
-        "pareto_auc": pareto_auc,
+        "avg_cil_b0": avg_b0,
+        "b0_is_optimal": b0_is_optimal,
+        "oracle_best_b_lo": b_lo,
+        "oracle_best_b_hi": b_hi,
+        "oracle_best_b_mid": float(b_mid),
+        "oracle_best_b_closest_zero": float(b_closest),
+        "oracle_cil1_best": c1_best,
+        "oracle_cil2_best": c2_best,
+        "oracle_avg_cil_best": best_val,
+        "oracle_pareto_auc": pareto_auc,
         "margin_auroc": margin_auroc(torch.from_numpy(m1), torch.from_numpy(m2)),
     }
 
@@ -134,7 +212,6 @@ def novelty_quartile_rows(seq_name: str, selection: str, projection: str,
     cil_ok = (pred_cil == y + c)
     til_ok = (pred_til == y)
 
-    # Rank-based exact equal-size quartiles (robust to any ties).
     order = np.argsort(nov, kind="mergesort")
     bins = np.array_split(order, 4)
     rows = []
@@ -156,6 +233,41 @@ def novelty_quartile_rows(seq_name: str, selection: str, projection: str,
     return rows
 
 
+def paired_matched_cil_summary(matched_df: pd.DataFrame, targets=DEFAULT_CIL2_TARGETS) -> pd.DataFrame:
+    """Paired oracle Task-1 CIL comparison (novelty_bal − random_bal) at matched Task-2 CIL targets."""
+    rows = []
+    for proj in sorted(matched_df["projection"].unique()):
+        sub_p = matched_df[matched_df["projection"] == proj]
+        if not (set(sub_p["selection"]) >= {"random_bal", "novelty_bal"}):
+            continue
+        for t in targets:
+            sub_t = sub_p[np.isclose(sub_p["cil2_target"], t, atol=1e-9)]
+            if sub_t.empty:
+                continue
+            wide = sub_t.pivot(index="seq_name", columns="selection", values="oracle_cil1")
+            wide = wide.reindex(columns=["random_bal", "novelty_bal"]).dropna()
+            if wide.empty:
+                continue
+            diff = (wide["novelty_bal"] - wide["random_bal"]).to_numpy()
+            rows.append({
+                "projection": proj,
+                "control": "random_bal",
+                "method": "novelty_bal",
+                "cil2_target": float(t),
+                "n_paired": int(len(wide)),
+                "control_oracle_cil1_mean": float(wide["random_bal"].mean()),
+                "control_oracle_cil1_sem": sem(wide["random_bal"]),
+                "method_oracle_cil1_mean": float(wide["novelty_bal"].mean()),
+                "method_oracle_cil1_sem": sem(wide["novelty_bal"]),
+                "gain_mean": float(diff.mean()),
+                "gain_sem": sem(diff),
+                "n_pos": int((diff > 1e-12).sum()),
+                "n_neg": int((diff < -1e-12).sum()),
+                "n_eq": int(np.isclose(diff, 0.0, atol=1e-12).sum()),
+            })
+    return pd.DataFrame(rows)
+
+
 def set_style():
     plt.rcParams.update({
         "font.size": 9.2,
@@ -175,8 +287,8 @@ def set_style():
     })
 
 
-def plot_summary(margin_samples: dict, bias_curves: pd.DataFrame, bias_sum: pd.DataFrame,
-                 quart_df: pd.DataFrame, ep_df: pd.DataFrame, probe_df: pd.DataFrame,
+def plot_summary(margin_samples: dict, matched_df: pd.DataFrame, bias_sum: pd.DataFrame,
+                 quart_df: pd.DataFrame, probe_df: pd.DataFrame,
                  epoch: int, out_path: Path):
     """2x2 diagnostic figure for Step 1 + Step 2 logit analysis."""
     set_style()
@@ -210,39 +322,49 @@ def plot_summary(margin_samples: dict, bias_curves: pd.DataFrame, bias_sum: pd.D
     ax.set_title(f"A. Inter-task margin distributions (epoch {epoch})", loc="left")
     ax.legend(frameon=True, facecolor="white", framealpha=0.9, loc="upper left", fontsize=7.6)
 
-    # Panel B: Step 2 Post-hoc bias-sweep Pareto curves
+    # Panel B: Per-sequence matched-CIL_2 Oracle Pareto curves (mean ± SEM over sequences)
     ax = axes[0, 1]
+    n_total = matched_df["seq_name"].nunique()
     for sel, proj, label, color, ls in styles_a:
-        d = bias_curves[(bias_curves["selection"] == sel) & (bias_curves["projection"] == proj)]
+        d = matched_df[(matched_df["selection"] == sel) & (matched_df["projection"] == proj)]
         if d.empty:
             continue
-        by_b = d.groupby("bias")[["cil2", "cil1"]].mean().sort_index()
-        ax.plot(by_b["cil2"], by_b["cil1"], color=color, linestyle=ls, linewidth=1.8, label=label)
-        # Mark b = 0 operating point
+        # Only plot targets reached by all sequences so mean curve has no composition shift.
+        grp = d.groupby("cil2_target")["oracle_cil1"]
+        counts = grp.count()
+        valid_t = counts[counts == n_total].index
+        if len(valid_t) == 0:
+            valid_t = counts[counts > 0].index
+        means = grp.mean().loc[valid_t]
+        sems = grp.apply(sem).loc[valid_t]
+        ax.plot(valid_t, means, color=color, linestyle=ls, linewidth=1.8, label=label)
+        ax.fill_between(valid_t, means - sems, means + sems, color=color, alpha=0.10)
+
+        # Mark uncorrected b = 0 operating point (mean over sequences)
         s0 = bias_sum[(bias_sum["selection"] == sel) & (bias_sum["projection"] == proj)]
         ax.scatter(
             s0["cil2_b0"].mean(), s0["cil1_b0"].mean(),
             s=42, color=color, edgecolors="white", linewidth=0.8, zorder=5,
             marker="o" if proj == "gpm" else "s",
         )
-    # Annotate paired delta in max avg CIL & AUROC
-    ann_lines = ["Markers show b = 0"]
+
+    ann_lines = ["Oracle per-sequence bias; markers = b=0"]
     for proj, ptag in [("off", "No proj"), ("gpm", "GPM")]:
         sub = bias_sum[bias_sum["projection"] == proj]
         if set(sub["selection"]) >= {"random_bal", "novelty_bal"}:
-            p_best = sub.pivot(index="seq_name", columns="selection", values="avg_cil_best")
+            p_best = sub.pivot(index="seq_name", columns="selection", values="oracle_avg_cil_best")
             p_auc = sub.pivot(index="seq_name", columns="selection", values="margin_auroc")
             db = (p_best["novelty_bal"] - p_best["random_bal"]).mean()
             da = (p_auc["novelty_bal"] - p_auc["random_bal"]).mean()
-            ann_lines.append(f"{ptag}: Δmax avg CIL = {db:+.3f}, ΔAUROC = {da:+.3f}")
+            ann_lines.append(f"{ptag}: Δoracle max CIL = {db:+.3f}, ΔAUROC = {da:+.3f}")
     ax.text(
         0.03, 0.05, "\n".join(ann_lines),
-        transform=ax.transAxes, va="bottom", ha="left", fontsize=7.6,
+        transform=ax.transAxes, va="bottom", ha="left", fontsize=7.5,
         bbox=dict(boxstyle="round,pad=0.3", facecolor="white", edgecolor="#cccccc", alpha=0.92),
     )
-    ax.set_xlabel("Task-2 CIL accuracy (bias-swept)")
-    ax.set_ylabel("Task-1 CIL accuracy (bias-swept)")
-    ax.set_title(f"B. Post-hoc bias-correction Pareto curves (epoch {epoch})", loc="left")
+    ax.set_xlabel("Matched Task-2 CIL accuracy (oracle bias)")
+    ax.set_ylabel("Task-1 CIL accuracy (mean ± SEM)")
+    ax.set_title(f"B. Oracle bias-corrected Pareto curves (epoch {epoch})", loc="left")
     ax.set_xlim(-0.02, 1.02)
     ax.set_ylim(-0.02, 1.02)
     ax.legend(frameon=True, facecolor="white", framealpha=0.9, loc="lower left",
@@ -308,7 +430,8 @@ def plot_summary(margin_samples: dict, bias_curves: pd.DataFrame, bias_sum: pd.D
 
 
 def analyze(input_csv: Path, outdir: Path, epoch: int = 50,
-            b_min: float = -12.0, b_max: float = 12.0, n_grid: int = 481):
+            b_min: float = -12.0, b_max: float = 12.0, n_grid: int = 481,
+            n_cil2_grid: int = 201):
     ep_df = pd.read_csv(input_csv)
     probe_csv, logits_dir = sidecar_paths(input_csv)
     probe_df = pd.read_csv(probe_csv) if probe_csv.exists() else pd.DataFrame()
@@ -316,12 +439,18 @@ def analyze(input_csv: Path, outdir: Path, epoch: int = 50,
         raise ValueError(f"Requested --epoch {epoch} not found in {input_csv}")
 
     b_grid = np.linspace(b_min, b_max, n_grid)
+    c2_grid = np.unique(np.round(
+        np.concatenate([np.linspace(0.0, 1.0, n_cil2_grid),
+                        np.asarray(DEFAULT_CIL2_TARGETS, dtype=np.float64)]),
+        10,
+    ))
     seqs = sorted(ep_df["seq_name"].unique(), key=lambda x: int(x.split("_s")[1]) if "_s" in x else 0)
 
     margin_rows = []
     quart_rows = []
     bias_sum_rows = []
     curve_rows = []
+    matched_rows = []
     margin_samples = {}
 
     for seq_name in seqs:
@@ -338,8 +467,7 @@ def analyze(input_csv: Path, outdir: Path, epoch: int = 50,
             l1 = pair_dict["task1"][epoch].float()
             l2 = pair_dict["task2"][epoch].float()
 
-            m1 = compute_margin(l1, C).numpy()
-            m2 = compute_margin(l2, C).numpy()
+            m1, m2, _, _, _, _, cil1_all, cil2_all = _exact_bias_intervals(l1, y1, l2, y2, C)
             pooled_std = float(np.sqrt(0.5 * (np.var(m1, ddof=1) + np.var(m2, ddof=1))))
             d_prime = float((m2.mean() - m1.mean()) / pooled_std) if pooled_std > 1e-12 else float("nan")
             auroc = margin_auroc(torch.from_numpy(m1), torch.from_numpy(m2))
@@ -377,6 +505,16 @@ def analyze(input_csv: Path, outdir: Path, epoch: int = 50,
                 **opt,
             })
 
+            env_c1 = matched_cil_envelope(cil2_all, cil1_all, c2_grid)
+            for c2_val, c1_val in zip(c2_grid, env_c1):
+                matched_rows.append({
+                    "seq_name": seq_name,
+                    "selection": sel,
+                    "projection": proj,
+                    "cil2_target": float(c2_val),
+                    "oracle_cil1": float(c1_val) if np.isfinite(c1_val) else np.nan,
+                })
+
             cil1_b, cil2_b = bias_sweep_curve(l1, y1, l2, y2, b_grid, C)
             for b_val, c1_val, c2_val in zip(b_grid, cil1_b, cil2_b):
                 curve_rows.append({
@@ -394,17 +532,21 @@ def analyze(input_csv: Path, outdir: Path, epoch: int = 50,
     margin_df = pd.DataFrame(margin_rows)
     quart_df = pd.DataFrame(quart_rows)
     bias_sum_df = pd.DataFrame(bias_sum_rows)
+    matched_df = pd.DataFrame(matched_rows)
+    matched_sum_df = paired_matched_cil_summary(matched_df)
     bias_curves_df = pd.DataFrame(curve_rows)
 
     outdir.mkdir(parents=True, exist_ok=True)
     margin_df.to_csv(outdir / "margin_summary.csv", index=False)
     quart_df.to_csv(outdir / "novelty_quartiles.csv", index=False)
     bias_sum_df.to_csv(outdir / "bias_sweep_summary.csv", index=False)
+    matched_df.to_csv(outdir / "matched_cil_curves.csv", index=False)
+    matched_sum_df.to_csv(outdir / "matched_cil_summary.csv", index=False)
     bias_curves_df.to_csv(outdir / "bias_sweep_curves.csv", index=False)
 
-    plot_summary(pooled_margins, bias_curves_df, bias_sum_df, quart_df,
-                 ep_df, probe_df, epoch, outdir / "cil_logit_analysis.png")
-    return margin_df, quart_df, bias_sum_df, bias_curves_df
+    plot_summary(pooled_margins, matched_df, bias_sum_df, quart_df,
+                 probe_df, epoch, outdir / "cil_logit_analysis.png")
+    return margin_df, quart_df, bias_sum_df, matched_df, matched_sum_df, bias_curves_df
 
 
 def main():
@@ -412,17 +554,17 @@ def main():
     p.add_argument("--input", required=True, type=Path, help="Path to epochs.csv from run_cil_logit_analysis.py")
     p.add_argument("--outdir", required=True, type=Path, help="Directory for analysis CSVs and figure")
     p.add_argument("--epoch", type=int, default=50, help="Task-2 epoch to analyze (default: 50)")
-    p.add_argument("--b-min", type=float, default=-12.0, help="Minimum bias for sweep curve")
-    p.add_argument("--b-max", type=float, default=12.0, help="Maximum bias for sweep curve")
+    p.add_argument("--b-min", type=float, default=-12.0, help="Minimum bias for raw sweep curve")
+    p.add_argument("--b-max", type=float, default=12.0, help="Maximum bias for raw sweep curve")
     p.add_argument("--n-grid", type=int, default=481, help="Number of bias grid points")
     args = p.parse_args()
 
-    margin_df, quart_df, bias_sum_df, _ = analyze(
+    margin_df, quart_df, bias_sum_df, _, matched_sum_df, _ = analyze(
         args.input, args.outdir, epoch=args.epoch,
         b_min=args.b_min, b_max=args.b_max, n_grid=args.n_grid,
     )
-    print(f"Saved logit analysis ({len(margin_df)} condition-seqs, {len(quart_df)} quartile rows, "
-          f"{len(bias_sum_df)} bias summaries) to {args.outdir}")
+    print(f"Saved oracle logit analysis ({len(margin_df)} condition-seqs, {len(quart_df)} quartile rows, "
+          f"{len(bias_sum_df)} bias summaries, {len(matched_sum_df)} matched-CIL rows) to {args.outdir}")
 
 
 if __name__ == "__main__":

@@ -331,6 +331,25 @@ def sidecar_paths(output: Path):
     return probe_csv, logits_dir
 
 
+def filter_complete_sequences(results: pd.DataFrame, probes: pd.DataFrame, logits_dir: Path):
+    """Retain every complete sequence present in results & probes with a saved .pt file.
+
+    Evaluated across ALL existing sequence names (not just the current --n-seqs
+    prefix), so rerunning with a smaller --n-seqs never drops later sequences.
+    """
+    done_ep = set(results["seq_name"]) if (not results.empty and "seq_name" in results) else set()
+    done_pr = set(probes["seq_name"]) if (not probes.empty and "seq_name" in probes) else set()
+    valid = {
+        name for name in (done_ep & done_pr)
+        if (logits_dir / f"{name}.pt").exists()
+    }
+    if not results.empty and "seq_name" in results:
+        results = results[results["seq_name"].isin(valid)].copy()
+    if not probes.empty and "seq_name" in probes:
+        probes = probes[probes["seq_name"].isin(valid)].copy()
+    return results, probes, valid
+
+
 def main():
     import timm
     from torchvision.datasets import CIFAR100
@@ -349,19 +368,9 @@ def main():
                                               for k, v in config.items())):
         raise ValueError("Output configuration differs. Use a new --output path.")
 
-    done_ep = set(results.get("seq_name", []))
-    done_pr = set(probes.get("seq_name", []))
+    results, probes, valid_done = filter_complete_sequences(results, probes, logits_dir)
     seqs = make_sequences(args.n_seqs, N_TASKS, C, pair_seed=0)
-    done = {s["name"] for s in seqs
-            if s["name"] in done_ep and s["name"] in done_pr
-            and (logits_dir / f"{s['name']}.pt").exists()}
-    # Drop any partial sequence rows if a prior run crashed mid-write.
-    if not results.empty:
-        results = results[results["seq_name"].isin(done)].copy()
-    if not probes.empty:
-        probes = probes[probes["seq_name"].isin(done)].copy()
-
-    todo = [seq for seq in seqs if seq["name"] not in done]
+    todo = [seq for seq in seqs if seq["name"] not in valid_done]
     if not todo:
         log("All requested sequences already complete.")
         return

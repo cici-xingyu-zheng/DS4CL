@@ -212,10 +212,10 @@ To separate genuine inter-task discrimination from a task-level logit shift,
 the balanced controls (`random_bal` and `novelty_bal`, with projection `off` and
 with `gpm 0.95`) while saving per-epoch test logits, epoch-0 test novelty scores,
 readout subspace metrics (`w1_drift`, `w2_v1_energy`) and final-epoch head-swap
-probes (`_probe.csv`). `scripts_nonlinear/analyze_cil_logits.py` then runs
-Step 1 (inter-task margin distributions and novelty-quartile breakdown) and
-Step 2 (exact post-hoc bias sweep `z_j + b` on task-2 outputs) with no
-retraining.
+probes (`_probe.csv`). `scripts_nonlinear/analyze_cil_logits.py` then runs Step 1 (inter-task margin
+distributions and novelty-quartile breakdown) and Step 2 (**oracle** post-hoc
+bias sweep `z_j + b` on task-2 test logits, computing exact optimal bias
+intervals and per-sequence matched-`CIL_2` Pareto curves) with no retraining.
 
 ```bash
 out=results/nonlinear/cil_logits
