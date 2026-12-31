@@ -33,9 +33,9 @@ hold 50 canonical correlations per pair.
 $`\hat\rho_a`$ (the mean of the canonical correlations above 0.3),
 $`\hat\rho_b`$, the solve and $`G_{\rm rel}`$ are defined as in the
 [CIFAR-100 README](../scripts_linear_cifar/README.md). The heatmaps show
-$`G_{\rm rel}`$ averaged over $`u \in [0.4, 0.6]`$ on a 6 x 6 grid; cells with
-fewer than 5 pairs are left blank with the pair count in grey, and the colour
-scale is set by the displayed cells.
+$`G_{\rm rel}`$ averaged over $`u \in [0.4, 0.6]`$ on a 6 x 6 grid. Every cell
+that holds at least one pair shows the mean of its pairs, only empty cells are
+blank, and the colour scale is set by all displayed cells.
 
 ## Data
 
@@ -141,7 +141,7 @@ python scripts_linear_attribute/plot_new_fig5.py --panel 18a
 python scripts_linear_attribute/plot_new_fig5.py --panel 18b
 # Fig. 19
 python scripts_linear_attribute/plot_colmix_levels.py --input results/attribute/awa2_reweight_k85.csv \
-    --rho-b-alpha 0.5 --short-titles --min-count 5
+    --rho-b-alpha 0.5 --short-titles --min-count 1
 # Paired AwA2 panel (figure number not assigned yet) and its tables
 python scripts_linear_attribute/plot_awa2_paired.py
 # Appendix table: the five feature-similarity estimators on every panel
@@ -150,8 +150,8 @@ python scripts_linear_attribute/compare_similarity_estimators.py
 
 `--panel` selects the CSV and the settings of that panel (`PANELS` in
 `plot_new_fig5.py`) and writes it under its figure name. All five share the
-protocol `--gap grel --mean-u-lo 0.4 --rho-b-alpha 0.5 --draw-min-count 5
---min-count 5`. The CUB-200 panels use `--cub-bins 6`; Figs. 5c and 17 use
+protocol `--gap grel --mean-u-lo 0.4 --rho-b-alpha 0.5 --draw-min-count 1
+--min-count 1` (draw every occupied cell and let it set the colour scale). The CUB-200 panels use `--cub-bins 6`; Figs. 5c and 17 use
 `--subsample awa2 3000`; the AwA2 panels bin on the sweep estimators
 (`--coords awa2 sweep`). Options given after `--panel` override the preset.
 
@@ -232,7 +232,7 @@ and this repository does not reproduce them panel for panel:
   $`G_{\rm rel}`$.
 
 The panels here all use one protocol: 50 for both, $`G_{\rm rel}`$ averaged over
-$`u \in [0.4, 0.6]`$, 6 x 6 bins, cells under 5 pairs blank, and for Figs. 5c and
+$`u \in [0.4, 0.6]`$, 6 x 6 bins, every occupied cell shown, and for Figs. 5c and
 17 the same fixed 3,000 of the 5,000 cases.
 
 Fig. 9 does not depend on any of this: its simulation fixes the rank with
