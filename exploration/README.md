@@ -204,3 +204,29 @@ Run the CPU checks without downloading weights or CIFAR-100.
 ```bash
 python scripts_nonlinear/test_cil_controls.py
 ```
+
+## Inter-task logit competition and post-hoc bias correction (Step 1 & Step 2)
+
+To separate genuine inter-task discrimination from a task-level logit shift,
+`scripts_nonlinear/run_cil_logit_analysis.py` reruns the two-task CIL setup on
+the balanced controls (`random_bal` and `novelty_bal`, with projection `off` and
+with `gpm 0.95`) while saving per-epoch test logits, epoch-0 test novelty scores,
+readout subspace metrics (`w1_drift`, `w2_v1_energy`) and final-epoch head-swap
+probes (`_probe.csv`). `scripts_nonlinear/analyze_cil_logits.py` then runs
+Step 1 (inter-task margin distributions and novelty-quartile breakdown) and
+Step 2 (exact post-hoc bias sweep `z_j + b` on task-2 outputs) with no
+retraining.
+
+```bash
+out=results/nonlinear/cil_logits
+python -u scripts_nonlinear/run_cil_logit_analysis.py \
+    --output "$out/epochs.csv" --n-seqs 10
+python scripts_nonlinear/analyze_cil_logits.py \
+    --input "$out/epochs.csv" --outdir "$out" --epoch 50
+```
+
+Run the CPU checks without downloading weights or CIFAR-100:
+
+```bash
+python scripts_nonlinear/test_cil_logit_analysis.py
+```
