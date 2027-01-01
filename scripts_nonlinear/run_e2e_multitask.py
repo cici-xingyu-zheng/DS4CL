@@ -172,7 +172,8 @@ def class_epoch_eval(test_sets, stage, C):
         b = class_metrics(net, *test_sets[cur - 1], cur - 1, cur, C)
         return {"test_cil_task1": a["acc_cil"], "test_til_task1": a["acc_til"],
                 "test_cil_current": b["acc_cil"], "test_til_current": b["acc_til"],
-                "frac_newest_task1": a["frac_newest"]}
+                "frac_newest_task1": a["frac_newest"],
+                "mse_task1": a["test_mse"], "mse_current": b["test_mse"]}
     return fn
 
 

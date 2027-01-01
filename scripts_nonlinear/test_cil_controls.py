@@ -54,6 +54,21 @@ class ClassControlTests(unittest.TestCase):
             weight.grad = torch.tensor([grad])
             hook(None)
             self.assertAlmostEqual(hook.pop_kept_fraction(), expected)
+        # Whole-stage pooled fraction must remain intact after per-epoch pops: (16 + 0) / (25 + 1).
+        self.assertAlmostEqual(hook.total_kept_fraction(), 16 / 26)
+        self.assertTrue(pd.isna(hook.kept_fraction()))
+
+    def test_class_epoch_eval_includes_test_mse(self):
+        from run_e2e_multitask import class_epoch_eval
+        torch.manual_seed(0)
+        net = Net(None, 8, 25)
+        labels = torch.arange(5).repeat(4)
+        test_sets = [(torch.randn(20, 8), labels) for _ in range(2)]
+        snap = class_epoch_eval(test_sets, stage=2, C=5)(net)
+        self.assertIn("mse_task1", snap)
+        self.assertIn("mse_current", snap)
+        self.assertGreater(snap["mse_task1"], 0.0)
+        self.assertGreater(snap["mse_current"], 0.0)
 
     def test_paired_training_without_downloads(self):
         torch.manual_seed(0)

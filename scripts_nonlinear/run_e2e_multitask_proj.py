@@ -114,6 +114,7 @@ class Projector:
     def __init__(self):
         self.items = []       # (weight parameter, P [d, d])
         self.raw = self.kept = 0.0
+        self.total_raw = self.total_kept = 0.0
 
     def add(self, weight, M):
         M = M.to(device=weight.device, dtype=weight.dtype)
@@ -124,14 +125,24 @@ class Projector:
             g = w.grad
             if g is None:
                 continue
-            self.raw = self.raw + g.pow(2).sum()
+            r = g.pow(2).sum()
+            self.raw = self.raw + r
+            self.total_raw = self.total_raw + r
             g.sub_(g @ P)
-            self.kept = self.kept + g.pow(2).sum()
+            k = g.pow(2).sum()
+            self.kept = self.kept + k
+            self.total_kept = self.total_kept + k
 
     def kept_fraction(self) -> float:
         """Share of the squared gradient norm left after projection, pooled
         since construction or the last call to pop_kept_fraction()."""
-        return float(self.kept / self.raw) if self.items else float("nan")
+        return float(self.kept / self.raw) if (self.items and self.raw > 0) else float("nan")
+
+    def total_kept_fraction(self) -> float:
+        """Share of the squared gradient norm left after projection, pooled
+        across all steps since construction (unaffected by pop_kept_fraction())."""
+        return (float(self.total_kept / self.total_raw)
+                if (self.items and self.total_raw > 0) else float("nan"))
 
     def pop_kept_fraction(self) -> float:
         """Return the last epoch's fraction, reusing the same projection matrices."""
@@ -422,7 +433,8 @@ def main():
         def epoch_rows(method, stage, hist, first_epoch):
             if cil:
                 return [{"seq_name": seq["name"], "method": method, "stage": stage,
-                         "epoch": e + 1, "global_epoch_idx": first_epoch + e, **h, **meta}
+                         "epoch": e + 1, "global_epoch_idx": first_epoch + e,
+                         "grad_kept": float("nan"), **h, **meta}
                         for e, h in enumerate(hist)]
             return [{"seq_name": seq["name"], "method": method, "stage": stage,
                      "epoch": e + 1, "global_epoch_idx": first_epoch + e,
@@ -550,13 +562,22 @@ def main():
                         if gpm[n] is not None:
                             hook.add(mod.weight, gpm[n])
                 counts = torch.bincount(ys, minlength=C)
+                if cil:
+                    base_eval = class_epoch_eval(test_sets, stage, C)
+
+                    def ep_eval(model, _base=base_eval, _hook=hook):
+                        snap = _base(model)
+                        snap["grad_kept"] = _hook.pop_kept_fraction() if _hook.items else float("nan")
+                        return snap
+                else:
+                    ep_eval = None
                 hist = train(net, Xs, Ys, args.epochs_later, args,
                              torch.Generator().manual_seed(step_seed),
                              {"task1": test_sets[0], "task2": test_sets[stage - 1]},
                              grad_hook=hook if hook.items else None,
-                             epoch_eval=class_epoch_eval(test_sets, stage, C) if cil else None)
+                             epoch_eval=ep_eval)
                 acc_rows += stage_rows(method, stage, len(Xs), int(counts.min()),
-                                       hook.kept_fraction())
+                                       hook.total_kept_fraction())
                 ep_rows += epoch_rows(method, stage, hist,
                                       args.epochs_task1 + (stage - 2) * args.epochs_later + 1)
                 del hook
