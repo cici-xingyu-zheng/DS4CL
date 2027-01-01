@@ -93,11 +93,15 @@ trained only on its own task.
 | `cil_subspace_report.md` | Step 3a & 3b subspace-dependent error decomposition and fixed-FPR analysis: findings |
 | `cil_subspace_tables.md` | all Step 3a & 3b tables (epochs 15 and 50) |
 | `cil_subspace_ep50.png`, `cil_subspace_ep15.png` | quartile error decomposition, shift-invariant AUROC_q, fixed-FPR curves and Q1 cross-task error |
+| `cil_mixed_quota_report.md` | Step 4 mixed high/low-novelty quota causal intervention: setup and findings |
+| `cil_mixed_quota_tables.md` | all Step 4 dose-response and paired tables (epochs 15 and 50) |
+| `cil_mixed_quota_ep50.png`, `cil_mixed_quota_ep15.png` | Q1 recovery, shift-invariant Q1 vs Q4 AUROC, stability–plasticity trajectory and bias/gradient retention |
 
 The reports name the branches the runs were made on (`gpm-test`, `cil-test`,
 `zihan-explore-gpm-cil`); this branch contains all three. The raw results
 (`results/nonlinear/proj_full/`, `results/nonlinear/cil_full/`,
-`results/nonlinear/cil_controls/`, `results/nonlinear/cil_logits/`) are not tracked.
+`results/nonlinear/cil_controls/`, `results/nonlinear/cil_logits/`,
+`results/nonlinear/cil_mixed_quota/`) are not tracked.
 
 ## Commands
 

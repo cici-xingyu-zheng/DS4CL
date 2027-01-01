@@ -499,14 +499,30 @@ def plot_mixed_quota(df: pd.DataFrame, epoch: int, out_path: Path):
     ax.set_xlabel("Low-novelty pool quota (% of per-class budget)")
     ax.set_ylabel(r"$\Delta\,\mathrm{AUROC}_q$ vs Bal. random (pp)")
     ax.set_title("B. Shift-invariant subspace trade-off (Q1 vs Q4)", loc="left")
-    ax.legend(frameon=True, facecolor="white", framealpha=0.92, loc="lower right", ncol=2, fontsize=7.5)
+    ax.margins(y=0.12)
+    ax.legend(frameon=True, facecolor="white", framealpha=0.92, loc="upper right", ncol=2, fontsize=7.5)
 
     # Panel C: Stability-plasticity frontier (Task-2 CIL vs Task-1 CIL)
     ax = axes[1, 0]
+    gpm_offsets = {
+        "novelty_bal": (-8, 10),
+        "mix_100_0":   (-8, 10),
+        "mix_90_10":   (-10, -15),
+        "mix_80_20":   (-22, 12),
+        "mix_70_30":   (12, -15),
+    }
+    off_offsets = {
+        "novelty_bal": (10, 4),
+        "mix_100_0":   (10, 4),
+        "mix_90_10":   (-34, 2),
+        "mix_80_20":   (10, 2),
+        "mix_70_30":   (-34, -5),
+    }
     for proj, color, mk, ptag in [("gpm", C_ORANGE, "o", "GPM 0.95"), ("off", C_BLUE, "s", "No projection")]:
         if proj not in projs:
             continue
         sub = df[df["projection"] == proj]
+        offsets = gpm_offsets if proj == "gpm" else off_offsets
         if dose_sels:
             x_pts = np.array([sub[sub["selection"] == s]["cil2"].mean() for s in dose_sels])
             y_pts = np.array([sub[sub["selection"] == s]["cil1"].mean() for s in dose_sels])
@@ -515,20 +531,36 @@ def plot_mixed_quota(df: pd.DataFrame, epoch: int, out_path: Path):
             ax.plot(x_pts, y_pts, color=color, linestyle="-", linewidth=1.8, alpha=0.85, label=ptag)
             ax.errorbar(x_pts, y_pts, xerr=x_err, yerr=y_err, fmt=mk, color=color,
                         markersize=5.5, elinewidth=1.0, capsize=2.5, zorder=4)
-            for idx_pt, (s, xp, yp) in enumerate(zip(dose_sels, x_pts, y_pts)):
-                dy = 6 if (idx_pt % 2 == 0) else -11
-                ax.annotate(STRATEGY_META[s]["short"], (xp, yp), xytext=(4, dy),
-                            textcoords="offset points", fontsize=7.3, color=color)
+            for s, xp, yp in zip(dose_sels, x_pts, y_pts):
+                dx, dy = offsets.get(s, (6, 6))
+                arrow = (
+                    dict(arrowstyle="-", color=color, lw=0.7, alpha=0.65)
+                    if (proj == "gpm" and s in ("mix_80_20", "mix_70_30"))
+                    else None
+                )
+                ax.annotate(
+                    STRATEGY_META[s]["short"], (xp, yp), xytext=(dx, dy),
+                    textcoords="offset points", fontsize=7.3, color=color,
+                    arrowprops=arrow,
+                )
         if "random_bal" in set(sub["selection"]):
             d_r = sub[sub["selection"] == "random_bal"]
             rx, ry = float(d_r["cil2"].mean()), float(d_r["cil1"].mean())
             ax.scatter([rx], [ry], marker="*", s=110, color=color, edgecolors="#222222",
                        linewidths=0.7, zorder=6, label=f"Bal. rand ({ptag})")
-            ax.annotate("Rand", (rx, ry), xytext=(5, 4), textcoords="offset points",
-                        fontsize=7.5, fontweight="bold", color="#222222")
+            if proj == "gpm":
+                ax.annotate(
+                    "Rand", (rx, ry), xytext=(12, 12), textcoords="offset points",
+                    fontsize=7.5, fontweight="bold", color="#222222",
+                    arrowprops=dict(arrowstyle="-", color="#444444", lw=0.7, alpha=0.75),
+                )
+            else:
+                ax.annotate("Rand", (rx, ry), xytext=(10, -4), textcoords="offset points",
+                            fontsize=7.5, fontweight="bold", color="#222222")
     ax.set_xlabel("Task-2 CIL accuracy (plasticity)")
     ax.set_ylabel("Task-1 CIL accuracy (stability)")
     ax.set_title("C. Stability–plasticity trajectory across quotas", loc="left")
+    ax.margins(x=0.10, y=0.12)
     ax.legend(frameon=True, facecolor="white", framealpha=0.92, loc="lower left", fontsize=7.4)
 
     # Panel D: Oracle logit bias b* (left axis) and GPM gradient retained (right axis)
