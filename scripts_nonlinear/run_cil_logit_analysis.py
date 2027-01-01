@@ -42,12 +42,22 @@ from run_e2e_multitask import class_targets, make_sequences
 from run_e2e_multitask_proj import gpm_trainable, set_trainable
 from run_e2e_sweep import Net, batched, linear_cka, pick_device, task_subset, train
 from src.scores import compute_novelty_norms
-from src.selection import class_control_subsets
+from src.selection import class_control_subsets, select_mixed_novelty_per_class
 from src.subspace import estimate_rho_a
 from src.utils import log, set_seed
 
-ALL_SELECTIONS = ("random", "novelty", "random_bal", "novelty_bal", "random_matched")
+MIXED_QUOTA_HIGH_FRACS = {
+    "mix_100_0": 1.0,
+    "mix_90_10": 0.9,
+    "mix_80_20": 0.8,
+    "mix_70_30": 0.7,
+}
+ALL_SELECTIONS = (
+    "random", "novelty", "random_bal", "novelty_bal", "random_matched",
+    *MIXED_QUOTA_HIGH_FRACS.keys(),
+)
 DEFAULT_SELECTIONS = ("random_bal", "novelty_bal")
+ALL_PROJECTIONS = ("off", "gpm")
 
 
 def parse_args():
@@ -58,6 +68,9 @@ def parse_args():
     p.add_argument("--selections", nargs="+", default=list(DEFAULT_SELECTIONS),
                    choices=list(ALL_SELECTIONS),
                    help="Subset selection rules to run (default: random_bal novelty_bal)")
+    p.add_argument("--projections", nargs="+", default=list(ALL_PROJECTIONS),
+                   choices=list(ALL_PROJECTIONS),
+                   help="Projection modes to run (default: off gpm)")
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--model-name", default="vit_base_patch16_224")
     p.add_argument("--budget", type=float, default=0.7)
@@ -83,6 +96,7 @@ def parse_args():
         p.error("epochs, batch size, PCA rank and GPM sample counts must be positive")
     # Preserve order while deduplicating.
     args.selections = list(dict.fromkeys(args.selections))
+    args.projections = list(dict.fromkeys(args.projections))
     return args
 
 
@@ -241,7 +255,15 @@ def run_pair(net, train_sets, test_sets, args):
     v1 = torch.from_numpy(v1_np).float()
     novelty_train = compute_novelty_norms(f2, v1)
     novelty_train /= f2.square().sum(1).clamp_min(1e-12)
-    subsets = class_control_subsets(novelty_train, labels.cpu(), args.budget, args.seed)
+    labels_cpu = labels.cpu()
+    subsets = class_control_subsets(novelty_train, labels_cpu, args.budget, args.seed)
+    selections = getattr(args, "selections", list(DEFAULT_SELECTIONS))
+    projections = getattr(args, "projections", list(ALL_PROJECTIONS))
+    for name in selections:
+        if name in MIXED_QUOTA_HIGH_FRACS:
+            subsets[name] = select_mixed_novelty_per_class(
+                novelty_train, labels_cpu, args.budget, MIXED_QUOTA_HIGH_FRACS[name], args.seed
+            )
 
     # Epoch-0 test features, novelty scores, readout and initial snapshot.
     net.eval()
@@ -259,10 +281,9 @@ def run_pair(net, train_sets, test_sets, args):
     initial, init_l1, init_l2 = eval_snapshot(net, test_sets, w1_init, v1)
 
     set_trainable(net, gpm_trainable(net))
-    projector = task1_projector(net, x1, args)
+    projector = task1_projector(net, x1, args) if "gpm" in projections else None
 
     save_dtype = torch.float16 if getattr(args, "logit_dtype", "float32") == "float16" else torch.float32
-    selections = getattr(args, "selections", list(DEFAULT_SELECTIONS))
 
     epoch_rows = []
     probe_rows = []
@@ -271,7 +292,8 @@ def run_pair(net, train_sets, test_sets, args):
     for name in selections:
         idx = subsets[name].to(x2.device)
         counts = torch.bincount(labels[idx], minlength=C).tolist()
-        for projection, hook in [("off", None), ("gpm", projector)]:
+        for projection in projections:
+            hook = projector if projection == "gpm" else None
             net.load_state_dict(state1)
             set_seed(args.seed)
             l1_hist = [init_l1.to(save_dtype)]
@@ -319,6 +341,7 @@ def run_pair(net, train_sets, test_sets, args):
         "novelty_task2": nov_test_2.float(),
         "rho_a_12": float(rho),
         "selections": list(selections),
+        "projections": list(projections),
         "logits": logits_store,
     }
     return epoch_rows, probe_rows, payload
@@ -332,7 +355,8 @@ def sidecar_paths(output: Path):
 
 
 def filter_complete_sequences(results: pd.DataFrame, probes: pd.DataFrame, logits_dir: Path,
-                              expected_selections=DEFAULT_SELECTIONS, epochs_later: int = 50):
+                              expected_selections=DEFAULT_SELECTIONS, epochs_later: int = 50,
+                              expected_projections=ALL_PROJECTIONS):
     """Retain every complete, uncorrupted sequence across ALL existing rows.
 
     Verifies that each sequence has:
@@ -346,7 +370,7 @@ def filter_complete_sequences(results: pd.DataFrame, probes: pd.DataFrame, logit
     done_ep = set(results["seq_name"]) if (not results.empty and "seq_name" in results) else set()
     done_pr = set(probes["seq_name"]) if (not probes.empty and "seq_name" in probes) else set()
 
-    expected_conds = [(sel, proj) for sel in expected_selections for proj in ("off", "gpm")]
+    expected_conds = [(sel, proj) for sel in expected_selections for proj in expected_projections]
     expected_ep_keys = {(sel, proj, ep) for sel, proj in expected_conds for ep in range(epochs_later + 1)}
     expected_pr_keys = set(expected_conds)
     expected_pt_keys = {f"{sel}__{proj}" for sel, proj in expected_conds}
@@ -404,6 +428,10 @@ def main():
               for k, v in vars(args).items() if k not in ("output", "data_dir", "n_seqs")}
     results = pd.read_csv(out) if out.exists() else pd.DataFrame()
     probes = pd.read_csv(probe_csv) if probe_csv.exists() else pd.DataFrame()
+    # Backward compatibility when resuming legacy CSVs written before --projections existed.
+    if (out.exists() and not results.empty and "projections" not in results.columns
+            and args.projections == list(ALL_PROJECTIONS)):
+        config.pop("projections", None)
     if out.exists() and (results.empty or any(k not in results or not results[k].eq(v).all()
                                               for k, v in config.items())):
         raise ValueError("Output configuration differs. Use a new --output path.")
@@ -412,6 +440,7 @@ def main():
         results, probes, logits_dir,
         expected_selections=args.selections,
         epochs_later=args.epochs_later,
+        expected_projections=args.projections,
     )
     seqs = make_sequences(args.n_seqs, N_TASKS, C, pair_seed=0)
     todo = [seq for seq in seqs if seq["name"] not in valid_done]
@@ -422,7 +451,8 @@ def main():
     device = pick_device()
     if device.type == "mps":  # GPM uses float64 Gram matrices.
         device = torch.device("cpu")
-    log(f"device={device}, remaining sequences={len(todo)}, selections={args.selections}")
+    log(f"device={device}, remaining sequences={len(todo)}, "
+        f"selections={args.selections}, projections={args.projections}")
 
     def load(training):
         data = CIFAR100(root=args.data_dir, train=training, download=True)

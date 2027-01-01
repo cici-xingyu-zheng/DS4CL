@@ -133,6 +133,84 @@ def class_control_subsets(
     }
 
 
+def select_mixed_novelty_per_class(
+    scores: torch.Tensor,      # [N] novelty scores (CPU)
+    labels: torch.Tensor,      # [N] class labels (CPU)
+    budget: float,             # fraction of each class to keep, in (0, 1]
+    high_frac: float,          # fraction of per-class budget drawn from high-novelty pool, in [0, 1]
+    seed: int,
+) -> torch.Tensor:
+    """Class-balanced mixed high/low-novelty selection from mutually exclusive pools.
+
+    Within each class (size N_c, per-class budget k_c = max(1, int(budget * N_c))):
+      - `high_pool`: top k_c samples by score (exact `novelty_bal` pool, ranks 1..k_c)
+      - `low_pool`:  remaining N_c - k_c samples (excluded bottom ranks k_c+1..N_c)
+
+    Draws `k_high = round(high_frac * k_c)` samples uniformly without replacement from
+    `high_pool` and `k_low = k_c - k_high` uniformly without replacement from `low_pool`.
+    Raises ValueError if either quota exceeds its pool size.
+
+    Special cases at budget = 0.7 (N_c = 500, k_c = 350, low_pool = 150):
+      - high_frac = 1.0 (100/0): exact `novelty_bal` subset (k_high=350, k_low=0)
+      - high_frac = 0.9 (90/10): k_high=315, k_low=35  (23.3% of low_pool)
+      - high_frac = 0.8 (80/20): k_high=280, k_low=70  (46.7% of low_pool)
+      - high_frac = 0.7 (70/30): k_high=245, k_low=105 (70.0% of low_pool; stratified random)
+
+    Because every class contributes exactly k_c samples in class-grouped slots, all
+    mixed-quota subsets share identical per-position labels with `random_bal` and
+    `novelty_bal`, giving identical minibatch class compositions under a shared shuffle.
+    """
+    if scores.device.type != "cpu" or labels.device.type != "cpu":
+        raise ValueError("scores and labels must be on CPU")
+    if scores.ndim != 1 or labels.shape != scores.shape or not len(scores):
+        raise ValueError("scores and labels must be nonempty vectors of equal length")
+    if not torch.isfinite(scores).all() or not torch.isfinite(labels).all():
+        raise ValueError("scores and labels must be finite")
+    classes, counts = torch.unique(labels, return_counts=True)
+    if not (counts == counts[0]).all():
+        raise ValueError("mixed novelty selection requires equal input class sizes")
+    if not 0 < budget <= 1:
+        raise ValueError("budget must be in (0, 1]")
+    if not 0 <= high_frac <= 1:
+        raise ValueError("high_frac must be in [0, 1]")
+
+    n_c = int(counts[0])
+    k_c = max(1, int(budget * n_c))
+    k_high = int(round(high_frac * k_c))
+    k_low = k_c - k_high
+    n_high_pool = k_c
+    n_low_pool = n_c - k_c
+
+    if k_high < 0 or k_high > n_high_pool or k_low < 0 or k_low > n_low_pool:
+        raise ValueError(
+            f"Infeasible mixed quota: need k_high={k_high} from high_pool={n_high_pool} "
+            f"and k_low={k_low} from low_pool={n_low_pool} per class "
+            f"(N_c={n_c}, budget={budget}, high_frac={high_frac})"
+        )
+
+    rng = torch.Generator().manual_seed(seed)
+    idx = []
+    for c in classes:
+        members = torch.nonzero(labels == c).flatten()
+        order = torch.argsort(scores[members], descending=True, stable=True)
+        sorted_members = members[order]
+        high_pool = sorted_members[:k_c]
+        low_pool = sorted_members[k_c:]
+
+        if k_high == n_high_pool and k_low == 0:
+            idx.append(high_pool)
+        else:
+            parts = []
+            if k_high > 0:
+                perm_h = torch.randperm(len(high_pool), generator=rng)[:k_high]
+                parts.append(high_pool[perm_h])
+            if k_low > 0:
+                perm_l = torch.randperm(len(low_pool), generator=rng)[:k_low]
+                parts.append(low_pool[perm_l])
+            idx.append(torch.cat(parts))
+    return torch.cat(idx)
+
+
 def select_two_phase(
     scores_d: torch.Tensor,    # [N] Score D values
     scores_a: torch.Tensor,    # [N] Score A values

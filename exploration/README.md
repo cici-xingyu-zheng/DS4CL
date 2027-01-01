@@ -238,4 +238,28 @@ Run the CPU checks without downloading weights or CIFAR-100:
 ```bash
 python scripts_nonlinear/test_cil_logit_analysis.py
 python scripts_nonlinear/test_cil_subspace_errors.py
+python scripts_nonlinear/test_cil_mixed_quota.py
+```
+
+## Mixed high/low-novelty quota intervention (Step 4)
+
+To test causally whether restoring low-novelty (Task-1-subspace-overlapping)
+training coverage recovers Q1 performance while preserving Task-1 retention,
+`scripts_nonlinear/run_cil_logit_analysis.py` supports class-balanced mixed
+high/low-novelty quotas (`mix_100_0`, `mix_90_10`, `mix_80_20`, `mix_70_30`)
+drawn from mutually exclusive per-class pools (`high_pool`: top `k_c` samples;
+`low_pool`: remaining `N_c - k_c` samples) at the same 70% budget and exact
+per-class counts (`k_c = 350`). `scripts_nonlinear/analyze_cil_mixed_quota.py`
+analyzes a self-contained run or merges new mixed-quota runs with the existing
+`random_bal` / `novelty_bal` logits (after verifying exact Task-1 checkpoint
+parity) to produce dose-response tables and figures.
+
+```bash
+out=results/nonlinear/cil_mixed_quota
+python -u scripts_nonlinear/run_cil_logit_analysis.py \
+    --output "$out/epochs.csv" --n-seqs 10 \
+    --selections mix_90_10 mix_80_20 mix_70_30
+python scripts_nonlinear/analyze_cil_mixed_quota.py \
+    --input results/nonlinear/cil_logits/epochs.csv "$out/epochs.csv" \
+    --outdir "$out/analysis_ep50" --epoch 50
 ```
