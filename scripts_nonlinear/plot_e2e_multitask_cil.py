@@ -57,6 +57,8 @@ def main():
     p.add_argument("--cil-proj", default="results/nonlinear/cil_test/cil_proj.csv")
     p.add_argument("--shared", default="results/nonlinear/e2e_multitask/e2e_multitask.csv")
     p.add_argument("--shared-proj", default="results/nonlinear/proj_full/proj.csv")
+    p.add_argument("--no-shared", action="store_true",
+                   help="Skip shared-head reference comparison even if files exist")
     p.add_argument("--out-dir", default="figs_testing")
     p.add_argument("--prefix", default="cil_test")
     p.add_argument("--title", default="Class-incremental pilot")
@@ -87,7 +89,7 @@ def main():
     same = all((t1[c] == t1[c + "_b"]).all() for c in cols)
     md += ["## Task-1 model", "",
            f"Task-1 training rows of the two scripts ({len(t1)} sequence-epochs: loss and four "
-           "accuracies) " + ("are identical: all five chains start from the same task-1 model."
+           f"accuracies) " + (f"are identical: all {len(chains)} chains start from the same task-1 model."
                              if same else "DIFFER: "
                              + ", ".join(f"{c} {(t1[c] - t1[c + '_b']).abs().max():.2e}" for c in cols)),
            ""]
@@ -302,46 +304,53 @@ def main():
                for (m, k), row in zip(r.index, r.values)]
         md.append("")
 
-    # ---- shared head, same sequences ----
-    sh = pd.concat([pd.read_csv(args.shared), pd.read_csv(args.shared_proj)], ignore_index=True)
-    sh = sh[sh["seq_name"].isin(seqs) & sh["method"].isin(label_of)]
-    ws = per_stage(sh, "acc")
-    md += ["## Shared head, same sequences", "",
-           f"The same {n} sequences with the shared five-output head (tracked CSVs for random, "
-           "novelty and residual; results/nonlinear/proj_full for the GPM chains). With a "
-           "shared head there is one accuracy: argmax over the five outputs. The class-mode "
-           "columns are repeated for comparison.", ""]
-    for s in stages[1:]:
-        md += [f"**After task {s}**", "",
-               "| chain | shared task 1 | shared earlier | shared current | CIL task 1 | "
-               "CIL earlier | CIL current | TIL task 1 | TIL earlier | TIL current |",
-               "|---|---|---|---|---|---|---|---|---|---|"]
+    # ---- shared head, same sequences (optional when reference CSVs are unavailable) ----
+    has_shared = (not args.no_shared and Path(args.shared).exists()
+                  and Path(args.shared_proj).exists())
+    if has_shared:
+        sh = pd.concat([pd.read_csv(args.shared), pd.read_csv(args.shared_proj)], ignore_index=True)
+        sh = sh[sh["seq_name"].isin(seqs) & sh["method"].isin(label_of)]
+        ws = per_stage(sh, "acc")
+        md += ["## Shared head, same sequences", "",
+               f"The same {n} sequences with the shared five-output head (tracked CSVs for random, "
+               "novelty and residual; results/nonlinear/proj_full for the GPM chains). With a "
+               "shared head there is one accuracy: argmax over the five outputs. The class-mode "
+               "columns are repeated for comparison.", ""]
+        for s in stages[1:]:
+            md += [f"**After task {s}**", "",
+                   "| chain | shared task 1 | shared earlier | shared current | CIL task 1 | "
+                   "CIL earlier | CIL current | TIL task 1 | TIL earlier | TIL current |",
+                   "|---|---|---|---|---|---|---|---|---|---|"]
+            for label, _, m in chains:
+                a = ws[(ws["method"] == m) & (ws["stage"] == s)]
+                assert len(a) == n, (m, s, len(a))
+                md.append(f"| {label} | " + " | ".join(
+                    [fmt(a[c]) for c in ("task1", "past", "current")]
+                    + [fmt(cell(k, m, s, c)) for k, _ in KINDS for c in ("task1", "past", "current")])
+                    + " |")
+            md.append("")
+        cs = sh[(sh["stage"] > 1) & (sh["eval_task"] == sh["stage"])]
+        md += ["Shared head, current-task accuracy after each task: "
+               + "; ".join(f"{label} " + ", ".join(
+                   f"{cs[(cs['method'] == m) & (cs['stage'] == s)]['acc'].mean():.3f}"
+                   for s in stages[1:]) for label, _, m in chains) + ".", ""]
+        avg_s = sh[sh["stage"] == T].groupby(["seq_name", "method"])["acc"].mean()
+        md += [f"**Average over the five tasks after task {T}**", "",
+               "| chain | shared head | CIL | TIL | TIL − shared (better/worse/equal) |",
+               "|---|---|---|---|---|"]
         for label, _, m in chains:
-            a = ws[(ws["method"] == m) & (ws["stage"] == s)]
-            assert len(a) == n, (m, s, len(a))
-            md.append(f"| {label} | " + " | ".join(
-                [fmt(a[c]) for c in ("task1", "past", "current")]
-                + [fmt(cell(k, m, s, c)) for k, _ in KINDS for c in ("task1", "past", "current")])
-                + " |")
+            a, b = avg.xs(m, level="method"), avg_s.xs(m, level="method")
+            d = a["acc_til"] - b
+            md.append(f"| {label} | {fmt(b)} | {fmt(a['acc_cil'])} | {fmt(a['acc_til'])} | "
+                      f"{fmt(d)} ({signs(d)}) |")
         md.append("")
-    cs = sh[(sh["stage"] > 1) & (sh["eval_task"] == sh["stage"])]
-    md += ["Shared head, current-task accuracy after each task: "
-           + "; ".join(f"{label} " + ", ".join(
-               f"{cs[(cs['method'] == m) & (cs['stage'] == s)]['acc'].mean():.3f}"
-               for s in stages[1:]) for label, _, m in chains) + ".", ""]
-    avg_s = sh[sh["stage"] == T].groupby(["seq_name", "method"])["acc"].mean()
-    md += [f"**Average over the five tasks after task {T}**", "",
-           "| chain | shared head | CIL | TIL | TIL − shared (better/worse/equal) |",
-           "|---|---|---|---|---|"]
-    for label, _, m in chains:
-        a, b = avg.xs(m, level="method"), avg_s.xs(m, level="method")
-        d = a["acc_til"] - b
-        md.append(f"| {label} | {fmt(b)} | {fmt(a['acc_cil'])} | {fmt(a['acc_til'])} | "
-                  f"{fmt(d)} ({signs(d)}) |")
-    md.append("")
+    else:
+        sh = None
 
     # ---- average accuracy, final accuracy per task, forgetting ----
-    kinds = [("acc_cil", "CIL", acc), ("acc_til", "TIL", acc), ("acc", "shared head", sh)]
+    kinds = [("acc_cil", "CIL", acc), ("acc_til", "TIL", acc)]
+    if has_shared:
+        kinds.append(("acc", "shared head", sh))
     by_seq = lambda d, k: d.groupby(["seq_name", "method"])[k].mean()
 
     def avg_after(d, k, s):          # mean over the s tasks learned so far, per sequence
@@ -355,10 +364,11 @@ def main():
         return (own - end).groupby(["seq_name", "method"]).mean()
 
     md += ["## Average accuracy, final accuracy per task and forgetting", "",
-           f"Mean ± SEM over the {n} sequences. Shared head: the same sequences with the "
-           "five-output head, where there is one accuracy. In class mode the "
-           "class-incremental accuracy of a task counts the outputs of all tasks seen at "
-           "the time of the evaluation.", "",
+           f"Mean ± SEM over the {n} sequences. "
+           + ("Shared head: the same sequences with the five-output head, where there is one "
+              "accuracy. " if has_shared else "")
+           + "In class mode the class-incremental accuracy of a task counts the outputs of "
+             "all tasks seen at the time of the evaluation.", "",
            "**Average accuracy after each stage** (after task t: mean over the t tasks "
            "learned so far)", "",
            "| chain | accuracy | " + " | ".join(f"after task {s}" for s in stages) + " |",
@@ -377,16 +387,18 @@ def main():
             md.append(f"| {label} | {kname} | " + " | ".join(
                 fmt(e_[e_["eval_task"] == j][k]) for j in stages) + " |")
     md.append("")
+    k_headers = " | ".join(kname for _, kname, _ in kinds)
+    k_sep = "---|" * len(kinds)
     md += [f"**Average forgetting after task {T}** (for each of tasks 1 to {T - 1}: accuracy "
            f"right after it was learned minus accuracy after task {T}; mean over those tasks)",
-           "", "| chain | CIL | TIL | shared head |", "|---|---|---|---|"]
+           "", f"| chain | {k_headers} |", f"|---|{k_sep}"]
     for label, _, m in chains:
         md.append(f"| {label} | " + " | ".join(
             fmt(forgetting(d, k).xs(m, level="method")) for k, _, d in kinds) + " |")
     md.append("")
     md += [f"**Paired differences on the five-task average after task {T}** (first chain "
            "minus second; mean ± SEM; sequences positive / negative / zero)", "",
-           "| comparison | CIL | TIL | shared head |", "|---|---|---|---|"]
+           f"| comparison | {k_headers} |", f"|---|{k_sep}"]
     for a, b in PAIRS:
         if a not in label_of or b not in label_of:
             continue
@@ -399,7 +411,7 @@ def main():
         md.append(f"| {label_of[a]} − {label_of[b]} | " + " | ".join(cells) + " |")
     md.append("")
     md += ["**Paired differences on the average forgetting** (same layout; negative = less "
-           "forgetting)", "", "| comparison | CIL | TIL | shared head |", "|---|---|---|---|"]
+           "forgetting)", "", f"| comparison | {k_headers} |", f"|---|{k_sep}"]
     for a, b in PAIRS:
         if a not in label_of or b not in label_of:
             continue
@@ -416,15 +428,19 @@ def main():
                          ("acc_til", "til", "task-incremental")):
         fig, ax = plt.subplots(figsize=(7.4, 5.2), constrained_layout=True)
         for z, (label, color, m) in enumerate(chains):
-            for d, kk, ls, lw, lab in ((sh, "acc", ":", 1.3, None), (acc, k, "-", 2.0, label)):
+            series = [(acc, k, "-", 2.0, label)]
+            if has_shared:
+                series = [(sh, "acc", ":", 1.3, None)] + series
+            for d, kk, ls, lw, lab in series:
                 ms = [mean_sem(avg_after(d, kk, s).xs(m, level="method")) for s in stages]
                 mu, se = np.array([v[0] for v in ms]), np.array([v[1] for v in ms])
                 if ls == "-":
                     ax.fill_between(stages, mu - se, mu + se, color=color, alpha=0.18, lw=0)
                 ax.plot(stages, mu, ls, color=color, lw=lw, marker="o",
                         markersize=5 if ls == "-" else 3, label=lab, zorder=3 + len(chains) - z)
-        ax.plot([], [], ":", color="0.3", lw=1.3, marker="o", markersize=3,
-                label="shared head (same chain)")
+        if has_shared:
+            ax.plot([], [], ":", color="0.3", lw=1.3, marker="o", markersize=3,
+                    label="shared head (same chain)")
         ax.set_xticks(stages)
         ax.set_xlabel("Number of tasks learned")
         ax.set_ylabel(f"Average {name} test accuracy\nover the tasks learned so far")

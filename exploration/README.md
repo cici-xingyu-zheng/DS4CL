@@ -96,12 +96,16 @@ trained only on its own task.
 | `cil_mixed_quota_report.md` | Step 4 mixed high/low-novelty quota causal intervention: setup and findings |
 | `cil_mixed_quota_tables.md` | all Step 4 dose-response and paired tables (epochs 15 and 50) |
 | `cil_mixed_quota_ep50.png`, `cil_mixed_quota_ep15.png` | Q1 recovery, shift-invariant Q1 vs Q4 AUROC, stability–plasticity trajectory and bias/gradient retention |
+| `cil_long50_report.md` | five-task 50-epoch convergence and long-horizon GPM leakage pilot (10 sequences) |
+| `cil_long50_tables.md` | all tables of the five-task 50-epoch pilot |
+| `cil_long50_epochs_cil.png`, `cil_long50_epochs_til.png` | 50-epoch class- and task-incremental learning curves across 5 tasks |
+| `cil_long50_avg_cil.png`, `cil_long50_avg_til.png` | average CIL and TIL accuracy per stage at 50 epochs |
 
 The reports name the branches the runs were made on (`gpm-test`, `cil-test`,
 `zihan-explore-gpm-cil`); this branch contains all three. The raw results
 (`results/nonlinear/proj_full/`, `results/nonlinear/cil_full/`,
 `results/nonlinear/cil_controls/`, `results/nonlinear/cil_logits/`,
-`results/nonlinear/cil_mixed_quota/`) are not tracked.
+`results/nonlinear/cil_mixed_quota/`, `results/nonlinear/cil_long50/`) are not tracked.
 
 ## Commands
 
