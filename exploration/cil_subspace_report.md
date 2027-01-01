@@ -30,27 +30,33 @@ $\alpha \in \{0.5\%, 1\%, 2\%, 5\%, 10\%\}$) plus each sequence's oracle bias $b
 
 ## Main findings (epoch 50, 10 sequences)
 
-### 1. Both Hypothesis A (~66%) and Hypothesis B (~34%) contribute to Q1's +8.6 pp GPM error
+### 1. Most of Q1's +8.6 pp GPM gap disappears under scalar calibration; a persistent 2.3–2.9 pp residual remains
 
 Under GPM 0.95 at epoch 50 (`Balanced novelty − Balanced random` on Q1):
 
-| calibration | Q1 Δ total err (-ΔCIL_2) | Q1 Δ within err (1−TIL_2) | Q1 Δ cross err (TIL_2−CIL_2) | Q4 Δ CIL_2 |
-|---|---|---|---|---|
-| Uncorrected (`b = 0`) | +8.6 ± 1.9 pp (10/0/0) | +1.7 ± 0.6 pp (5/0/5) | +6.9 ± 1.9 pp (10/0/0) | -0.3 ± 0.2 pp |
-| Fixed Task-1 FPR ≤ 1% | +2.5 ± 1.0 pp (8/1/1) | +1.7 ± 0.6 pp (5/0/5) | +0.8 ± 0.9 pp (6/3/1) | +0.6 ± 1.0 pp |
-| Fixed Task-1 FPR ≤ 2% | +2.9 ± 0.8 pp (9/0/1) | +1.7 ± 0.6 pp (5/0/5) | +1.2 ± 0.4 pp (8/0/2) | +0.5 ± 0.9 pp |
-| Fixed Task-1 FPR ≤ 5% | +2.3 ± 0.7 pp (7/0/3) | +1.7 ± 0.6 pp (5/0/5) | +0.6 ± 0.2 pp (6/0/4) | -0.1 ± 0.3 pp |
-| Oracle optimal `b*` | +4.6 ± 1.3 pp (10/0/0) | +1.7 ± 0.6 pp (5/0/5) | +3.0 ± 1.4 pp (8/1/1) | -0.2 ± 0.2 pp |
+| calibration | actual FPR_1 (rand / nov) | Q1 Δ total err (-ΔCIL_2) | Q1 Δ within err (1−TIL_2) | Q1 Δ cross err (TIL_2−CIL_2) | Q4 Δ CIL_2 |
+|---|---|---|---|---|---|
+| Uncorrected (`b = 0`) | 1.76% / 0.90% | +8.6 ± 1.9 pp (10/0/0) | +1.7 ± 0.6 pp (5/0/5) | +6.9 ± 1.9 pp (10/0/0) | -0.3 ± 0.2 pp |
+| Task-1 FPR cap ≤ 1% | 1.00% / 0.96% | +2.5 ± 1.0 pp (8/1/1) | +1.7 ± 0.6 pp (5/0/5) | +0.8 ± 0.9 pp (6/3/1) | +0.6 ± 1.0 pp |
+| Task-1 FPR cap ≤ 2% | 1.98% / 2.00% | +2.9 ± 0.8 pp (9/0/1) | +1.7 ± 0.6 pp (5/0/5) | +1.2 ± 0.4 pp (8/0/2) | +0.5 ± 0.9 pp |
+| Task-1 FPR cap ≤ 5% | 5.00% / 5.00% | +2.3 ± 0.7 pp (7/0/3) | +1.7 ± 0.6 pp (5/0/5) | +0.6 ± 0.2 pp (6/0/4) | -0.1 ± 0.3 pp |
+| Oracle optimal `b*` | 1.84% / 1.28% | +4.6 ± 1.3 pp (10/0/0) | +1.7 ± 0.6 pp (5/0/5) | +3.0 ± 1.4 pp (8/1/1) | -0.2 ± 0.2 pp |
 
-- **Global calibration (Hypothesis A) explains ~5.7 pp (~66%) of Q1's total error increase**
-  (roughly 80–90% of Q1's `+6.9 pp` cross-task error): matching Task-1 FPR to `0.5%–5%`
-  collapses Q1's excess cross-task error from `+6.9 pp` to `+0.6–1.2 pp`.
-- **Subspace-specific under-learning (Hypothesis B) explains the remaining ~2.3–2.9 pp (~34%)**
-  that persists across every fixed Task-1 FPR (`0.5%` through `10%`, Panel C):
-  - `+1.7 pp` is within-task classification error (`1 − TIL_2`), completely unaffected by
-    any scalar inter-task bias.
-  - `+0.6` to `+1.2 pp` is genuine cross-task discrimination loss on Q1 (e.g., `+1.2 pp` at
-    `FPR ≤ 2%`, 8/0/2; `+3.0 pp` at oracle `b*`, 8/1/1).
+- **Approximately 66% of the Q1 performance gap disappears after scalar bias calibration at a
+  Task-1 FPR cap of 2%** (`+8.6 pp` → `+2.9 pp`; ~73% at an FPR cap of 5%, where Q1 excess
+  cross-task error falls from `+6.9 pp` to `+0.6 pp`).
+- **Actual FPR audit**: because $b_\alpha = \max\{b : \mathrm{FPR}_1(b) \le \alpha\}$ is an
+  upper-bound cap on discrete $N_1 = 500$ test images (step `0.2%`, ties stay in task 1),
+  we verified the actual achieved Task-1 FPRs for both methods (`cil_subspace_tables.md`).
+  They match to within `≤ 0.04 pp` across every cap—and are identically equal in `10/10`
+  sequences at `0.5%` cap (`0.40%` vs `0.40%`) and `5%` cap (`5.00%` vs `5.00%`)—ruling out
+  FPR-mismatch artifacts.
+- **The remaining 2.3–2.9 pp Q1 gap across all FPR caps is consistent with a subspace-specific
+  learning effect** (`+1.7 pp` within-task error `1 − TIL_2`, plus `+0.6` to `+1.2 pp`
+  residual cross-task error, e.g., `+1.2 pp` at FPR cap ≤ 2%, 8/0/2). Because post-hoc
+  calibration is observational rather than a causal intervention (and other representation or
+  optimization differences could also contribute to the residual), Step 4 is still needed to
+  test causality directly.
 
 ### 2. Shift-invariant AUROC reveals a consistent Q1-down / Q4-up subspace trade-off (10/10 sequences)
 
@@ -83,8 +89,9 @@ Paired `Balanced novelty − Balanced random` (epoch 50, completely invariant to
 
 The paper's linear theory analyses **soft reweighting** ($\omega_i \propto \sigma_i$), which
 assigns non-zero weight ($1 - \rho_a^2 > 0$) to shared-subspace samples, whereas hard top-70%
-selection assigns zero weight to the lowest-novelty 30% (effectively Q1). Confirming both
-Hypothesis A and Hypothesis B motivates Step 4: testing a class-balanced mixed-quota
-intervention (retaining 10–30% low-novelty samples within the fixed 70% budget) to see
-whether restoring Q1 coverage recovers task-2 accuracy without giving up novelty's retention
-benefit.
+selection assigns zero weight to the lowest-novelty 30% (effectively Q1). Because post-hoc
+calibration eliminates roughly two-thirds of Q1's gap while leaving a consistent residual
+aligned with Hypothesis B, Step 4 provides the causal test: a class-balanced mixed-quota
+intervention (retaining 10–30% low-novelty samples within the fixed 70% budget) to test
+whether restoring Q1 coverage causally recovers task-2 accuracy without giving up novelty's
+retention benefit.

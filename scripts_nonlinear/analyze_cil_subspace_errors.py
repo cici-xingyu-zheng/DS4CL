@@ -286,6 +286,28 @@ def write_markdown_summary(decomp_df: pd.DataFrame, fpr_df: pd.DataFrame,
             )
         lines.append("")
 
+        lines.append(f"### {plab}: Actual Task-1 FPR achieved under each calibration cap")
+        lines.append("")
+        lines.append(
+            "Because `b_alpha = max { b : FPR_1(b) <= alpha }` on discrete `N_1 = 500` test images "
+            "(step `0.2%`, ties stay in Task 1), actual FPR is a lower-or-equal bound on `alpha`."
+        )
+        lines.append("")
+        lines.append("| calibration | Bal. random actual FPR_1 | Bal. novelty actual FPR_1 | Δ actual FPR_1 (nov − rand) |")
+        lines.append("|---|---|---|---|")
+        sub_q1_only = sub_p[sub_p["quartile"] == 1]
+        for mkey, mlab in modes:
+            sm = sub_q1_only[sub_q1_only["calib_mode"] == mkey]
+            if sm.empty:
+                continue
+            piv_f = sm.pivot(index="seq_name", columns="selection", values="actual_fpr1")
+            diff_f = piv_f["novelty_bal"] - piv_f["random_bal"]
+            lines.append(
+                f"| {mlab} | {fmt_ms(piv_f['random_bal'], 4)} | {fmt_ms(piv_f['novelty_bal'], 4)} | "
+                f"{fmt_signed(diff_f, 4)} |"
+            )
+        lines.append("")
+
     # Table 3: Raw AUROC_q levels per condition
     lines.append("## Per-quartile margin AUROC_q levels")
     lines.append("")

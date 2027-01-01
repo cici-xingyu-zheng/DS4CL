@@ -37,6 +37,20 @@ normalized novelty score: Q1 (lowest novelty, most aligned with Task-1 subspace 
 | Fixed Task-1 FPR ≤ 10% | -0.022 ± 0.006 (0/8/2) | -0.002 ± 0.002 (1/3/6) | -0.002 ± 0.004 (3/3/4) | -0.002 ± 0.003 (2/4/4) | +0.006 ± 0.002 (5/0/5) | -0.006 ± 0.002 (0/5/5) |
 | Oracle optimal b* | -0.046 ± 0.013 (0/10/0) | -0.002 ± 0.004 (3/4/3) | -0.002 ± 0.004 (2/3/5) | -0.002 ± 0.002 (2/4/4) | +0.030 ± 0.014 (8/1/1) | -0.044 ± 0.015 (0/9/1) |
 
+**GPM 0.95: Actual Task-1 FPR achieved under each calibration cap (epoch 50)**
+
+Because `b_alpha = max { b : FPR_1(b) <= alpha }` on discrete `N_1 = 500` test images (step `0.2%`, ties stay in Task 1), actual FPR is a lower-or-equal bound on `alpha`.
+
+| calibration | Bal. random actual FPR_1 | Bal. novelty actual FPR_1 | Δ actual FPR_1 (nov − rand) |
+|---|---|---|---|
+| Uncorrected (b = 0) | 0.0176 ± 0.0094 | 0.0090 ± 0.0051 | -0.0086 ± 0.0044 (0/9/1) |
+| Fixed Task-1 FPR ≤ 0.5% | 0.0040 ± 0.0000 | 0.0040 ± 0.0000 | +0.0000 ± 0.0000 (0/0/10) |
+| Fixed Task-1 FPR ≤ 1% | 0.0100 ± 0.0000 | 0.0096 ± 0.0003 | -0.0004 ± 0.0003 (0/2/8) |
+| Fixed Task-1 FPR ≤ 2% | 0.0198 ± 0.0002 | 0.0200 ± 0.0000 | +0.0002 ± 0.0002 (1/0/9) |
+| Fixed Task-1 FPR ≤ 5% | 0.0500 ± 0.0000 | 0.0500 ± 0.0000 | +0.0000 ± 0.0000 (0/0/10) |
+| Fixed Task-1 FPR ≤ 10% | 0.0998 ± 0.0002 | 0.1000 ± 0.0000 | +0.0002 ± 0.0002 (1/0/9) |
+| Oracle optimal b* | 0.0184 ± 0.0092 | 0.0128 ± 0.0045 | -0.0056 ± 0.0051 (3/6/1) |
+
 **No projection (`Balanced novelty − Balanced random`)**
 
 | calibration | Q1 Δ CIL_2 | Q2 Δ CIL_2 | Q3 Δ CIL_2 | Q4 Δ CIL_2 | Q1 Δ cross err | Q1 Δ task TPR |
@@ -48,6 +62,18 @@ normalized novelty score: Q1 (lowest novelty, most aligned with Task-1 subspace 
 | Fixed Task-1 FPR ≤ 5% | -0.020 ± 0.003 (0/10/0) | -0.006 ± 0.004 (2/5/3) | -0.003 ± 0.005 (2/4/4) | -0.005 ± 0.005 (2/4/4) | +0.006 ± 0.004 (6/1/3) | -0.008 ± 0.004 (1/6/3) |
 | Fixed Task-1 FPR ≤ 10% | -0.015 ± 0.004 (0/8/2) | -0.009 ± 0.006 (2/5/3) | -0.000 ± 0.003 (2/3/5) | -0.005 ± 0.004 (1/3/6) | +0.002 ± 0.001 (2/0/8) | -0.004 ± 0.002 (0/3/7) |
 | Oracle optimal b* | -0.021 ± 0.005 (1/8/1) | -0.003 ± 0.005 (4/3/3) | +0.000 ± 0.005 (3/3/4) | +0.006 ± 0.004 (5/1/4) | +0.007 ± 0.005 (6/2/2) | -0.012 ± 0.005 (1/7/2) |
+
+**No projection: Actual Task-1 FPR achieved under each calibration cap (epoch 50)**
+
+| calibration | Bal. random actual FPR_1 | Bal. novelty actual FPR_1 | Δ actual FPR_1 (nov − rand) |
+|---|---|---|---|
+| Uncorrected (b = 0) | 0.3912 ± 0.0386 | 0.3066 ± 0.0477 | -0.0846 ± 0.0119 (0/10/0) |
+| Fixed Task-1 FPR ≤ 0.5% | 0.0040 ± 0.0000 | 0.0038 ± 0.0002 | -0.0002 ± 0.0002 (0/1/9) |
+| Fixed Task-1 FPR ≤ 1% | 0.0098 ± 0.0002 | 0.0100 ± 0.0000 | +0.0002 ± 0.0002 (1/0/9) |
+| Fixed Task-1 FPR ≤ 2% | 0.0198 ± 0.0002 | 0.0200 ± 0.0000 | +0.0002 ± 0.0002 (1/0/9) |
+| Fixed Task-1 FPR ≤ 5% | 0.0500 ± 0.0000 | 0.0498 ± 0.0002 | -0.0002 ± 0.0002 (0/1/9) |
+| Fixed Task-1 FPR ≤ 10% | 0.0998 ± 0.0002 | 0.0996 ± 0.0004 | -0.0002 ± 0.0005 (1/1/8) |
+| Oracle optimal b* | 0.0380 ± 0.0148 | 0.0362 ± 0.0136 | -0.0018 ± 0.0025 (3/7/0) |
 
 ### Per-quartile margin AUROC_q levels (epoch 50)
 
@@ -88,3 +114,15 @@ normalized novelty score: Q1 (lowest novelty, most aligned with Task-1 subspace 
 | Fixed Task-1 FPR ≤ 5% | -0.002 ± 0.015 (3/6/1) | -0.001 ± 0.001 (1/2/7) | +0.002 ± 0.002 (2/0/8) | -0.002 ± 0.001 (0/3/7) | +0.002 ± 0.005 (6/2/2) | +0.002 ± 0.011 (1/6/3) |
 | Fixed Task-1 FPR ≤ 10% | -0.002 ± 0.010 (2/6/2) | -0.001 ± 0.001 (1/2/7) | +0.002 ± 0.002 (2/0/8) | -0.002 ± 0.001 (0/3/7) | +0.002 ± 0.002 (2/0/8) | -0.000 ± 0.004 (1/3/6) |
 | Oracle optimal b* | -0.010 ± 0.019 (2/8/0) | -0.002 ± 0.003 (1/4/5) | +0.003 ± 0.002 (3/0/7) | -0.002 ± 0.001 (0/3/7) | +0.010 ± 0.009 (8/2/0) | -0.003 ± 0.024 (2/8/0) |
+
+**GPM 0.95: Actual Task-1 FPR achieved under each calibration cap (epoch 15)**
+
+| calibration | Bal. random actual FPR_1 | Bal. novelty actual FPR_1 | Δ actual FPR_1 (nov − rand) |
+|---|---|---|---|
+| Uncorrected (b = 0) | 0.0032 ± 0.0011 | 0.0010 ± 0.0006 | -0.0022 ± 0.0008 (0/6/4) |
+| Fixed Task-1 FPR ≤ 0.5% | 0.0038 ± 0.0002 | 0.0040 ± 0.0000 | +0.0002 ± 0.0002 (1/0/9) |
+| Fixed Task-1 FPR ≤ 1% | 0.0100 ± 0.0000 | 0.0100 ± 0.0000 | +0.0000 ± 0.0000 (0/0/10) |
+| Fixed Task-1 FPR ≤ 2% | 0.0200 ± 0.0000 | 0.0200 ± 0.0000 | +0.0000 ± 0.0000 (0/0/10) |
+| Fixed Task-1 FPR ≤ 5% | 0.0500 ± 0.0000 | 0.0500 ± 0.0000 | +0.0000 ± 0.0000 (0/0/10) |
+| Fixed Task-1 FPR ≤ 10% | 0.1000 ± 0.0000 | 0.1000 ± 0.0000 | +0.0000 ± 0.0000 (0/0/10) |
+| Oracle optimal b* | 0.0114 ± 0.0025 | 0.0122 ± 0.0031 | +0.0008 ± 0.0014 (4/2/4) |
