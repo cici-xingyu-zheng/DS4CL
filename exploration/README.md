@@ -87,11 +87,14 @@ trained only on its own task.
 | `cil_controls_tables.md` | all tables of the 30-sequence controls run |
 | `cil_controls.png` | new-task CIL accuracy, task-1 vs task-2 MSE and GPM gradient retained |
 | `cil_controls_findings.png` | four-panel summary of matched-loss G_rel, class-imbalance collapse, TIL vs CIL bias and gradient-utility quadrant |
+| `cil_logits_report.md` | 10-sequence Step 1 & Step 2 logit competition and oracle bias analysis: setup and findings |
+| `cil_logits_tables.md` | all tables of the 10-sequence logit analysis run (epochs 15 and 50) |
+| `cil_logits_ep50.png`, `cil_logits_ep15.png` | margin distributions, oracle matched-CIL_2 Pareto curves, novelty-quartile shift and head-swap probes |
 
 The reports name the branches the runs were made on (`gpm-test`, `cil-test`,
 `zihan-explore-gpm-cil`); this branch contains all three. The raw results
 (`results/nonlinear/proj_full/`, `results/nonlinear/cil_full/`,
-`results/nonlinear/cil_controls/`) are not tracked.
+`results/nonlinear/cil_controls/`, `results/nonlinear/cil_logits/`) are not tracked.
 
 ## Commands
 
