@@ -90,6 +90,9 @@ trained only on its own task.
 | `cil_logits_report.md` | 10-sequence Step 1 & Step 2 logit competition and oracle bias analysis: setup and findings |
 | `cil_logits_tables.md` | all tables of the 10-sequence logit analysis run (epochs 15 and 50) |
 | `cil_logits_ep50.png`, `cil_logits_ep15.png` | margin distributions, oracle matched-CIL_2 Pareto curves, novelty-quartile shift and head-swap probes |
+| `cil_subspace_report.md` | Step 3a & 3b subspace-dependent error decomposition and fixed-FPR analysis: findings |
+| `cil_subspace_tables.md` | all Step 3a & 3b tables (epochs 15 and 50) |
+| `cil_subspace_ep50.png`, `cil_subspace_ep15.png` | quartile error decomposition, shift-invariant AUROC_q, fixed-FPR curves and Q1 cross-task error |
 
 The reports name the branches the runs were made on (`gpm-test`, `cil-test`,
 `zihan-explore-gpm-cil`); this branch contains all three. The raw results
@@ -225,11 +228,14 @@ out=results/nonlinear/cil_logits
 python -u scripts_nonlinear/run_cil_logit_analysis.py \
     --output "$out/epochs.csv" --n-seqs 10
 python scripts_nonlinear/analyze_cil_logits.py \
-    --input "$out/epochs.csv" --outdir "$out" --epoch 50
+    --input "$out/epochs.csv" --outdir "$out/analysis_ep50" --epoch 50
+python scripts_nonlinear/analyze_cil_subspace_errors.py \
+    --input "$out/epochs.csv" --outdir "$out/subspace_ep50" --epoch 50
 ```
 
 Run the CPU checks without downloading weights or CIFAR-100:
 
 ```bash
 python scripts_nonlinear/test_cil_logit_analysis.py
+python scripts_nonlinear/test_cil_subspace_errors.py
 ```
