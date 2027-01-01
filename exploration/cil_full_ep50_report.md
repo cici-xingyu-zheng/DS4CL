@@ -6,14 +6,14 @@ trained on NVIDIA A100-PCIE-40GB GPUs across two parallel jobs on node `n04`:
 - Base chains (`random`, `score_c_norm`): job `33981571`, 2 h 52 min, exit 0.
 - GPM chains (`gpm_0.95`, `novelty_gpm_0.95`): job `33981572`, 3 h 52 min, exit 0.
 
-Raw results: `results/nonlinear/cil_long50/` (not tracked; includes per-epoch `mse_task1`,
-`mse_current`, and `grad_kept`). All tables: `cil_long50_tables.md`.
-Figures: `cil_long50_epochs_cil.png`, `cil_long50_epochs_til.png`,
-`cil_long50_avg_cil.png`, `cil_long50_avg_til.png`.
+Raw results: `results/nonlinear/cil_full_ep50/` (not tracked; includes per-epoch `mse_task1`,
+`mse_current`, and `grad_kept`). All tables: `cil_full_ep50_tables.md`.
+Figures: `cil_full_ep50_epochs_cil.png`, `cil_full_ep50_epochs_til.png`,
+`cil_full_ep50_avg_cil.png`, `cil_full_ep50_avg_til.png`.
 
-![Class-incremental learning curves over 5 tasks x 50 epochs](cil_long50_epochs_cil.png)
+![Class-incremental learning curves over 5 tasks x 50 epochs](cil_full_ep50_epochs_cil.png)
 
-![Task-incremental learning curves over 5 tasks x 50 epochs](cil_long50_epochs_til.png)
+![Task-incremental learning curves over 5 tasks x 50 epochs](cil_full_ep50_epochs_til.png)
 
 ## Motivation and setup
 
@@ -74,7 +74,7 @@ Paired `Novelty + GPM 0.95 − GPM 0.95` after Task 5:
   by Task 5 (`87.9%` vs `87.2%`, `+0.6 pp`, 5/5/0; `CIL_past +2.7 pp`, 7/3/0) despite severe
   class-imbalance losses on Task 5 (`CIL_cur -7.5 pp`).
 
-![Average CIL accuracy vs number of tasks learned](cil_long50_avg_cil.png)
+![Average CIL accuracy vs number of tasks learned](cil_full_ep50_avg_cil.png)
 
 ### 3. Early-faster / late-slower crossover recurs on every stage, confounded by class imbalance
 
