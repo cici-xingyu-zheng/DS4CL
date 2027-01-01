@@ -147,6 +147,23 @@ python scripts_nonlinear/plot_e2e_multitask_cil.py \
 The class-incremental report compares with the shared-head GPM chains, so it
 needs the projection run's `proj.csv` as well.
 
+Five-task class-incremental 50-epoch pilot (`cil_full_ep50`, 10 sequences,
+tasks 2–5 extended from 15 to 50 epochs):
+
+```bash
+out=results/nonlinear/cil_full_ep50
+python -u scripts_nonlinear/run_e2e_multitask.py --n-seqs 10 --head class \
+    --epochs-task1 5 --epochs-later 50 --methods random score_c_norm \
+    --output "$out/cil.csv"
+python -u scripts_nonlinear/run_e2e_multitask_proj.py --n-seqs 10 --head class \
+    --epochs-task1 5 --epochs-later 50 --chains gpm_0.95 novelty_gpm_0.95 \
+    --output "$out/cil_proj.csv"
+python scripts_nonlinear/plot_e2e_multitask_cil.py \
+    --cil "$out/cil.csv" --cil-proj "$out/cil_proj.csv" --no-shared \
+    --out-dir exploration --prefix cil_full_ep50 \
+    --title "Class-incremental 50-epoch pilot"
+```
+
 In the reported runs, sequences 0 to 9 were copied from an earlier 10-sequence
 pilot after a rerun of sequence 0 reproduced the pilot's rows exactly (see the
 reports); the commands above train all 30 sequences instead. The report files
