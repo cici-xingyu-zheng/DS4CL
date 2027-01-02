@@ -104,8 +104,12 @@ def draw_epochs(axes, ep, chains, stages, cols=("test_acc_task1", "test_acc_curr
         ax.set_xlim(0.5, n_epochs + 0.5)
         ax.xaxis.set_major_locator(MultipleLocator(10 if n_epochs >= 40 else 5))
         ax.yaxis.set_major_locator(MultipleLocator(0.1))
-    axes[0].legend(loc="lower left", fontsize=10.5, frameon=True, facecolor="white",
-                   framealpha=0.9, ncol=4)
+    if len(chains) > 5:
+        axes[0].legend(loc="lower center", bbox_to_anchor=(0.5, 1.11), fontsize=10.0,
+                       frameon=True, facecolor="white", framealpha=0.95, ncol=4)
+    else:
+        axes[0].legend(loc="lower left", fontsize=10.5, frameon=True, facecolor="white",
+                       framealpha=0.9, ncol=4)
 
 
 def layer_kind(name):

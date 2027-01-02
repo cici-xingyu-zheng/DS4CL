@@ -100,9 +100,9 @@ trained only on its own task.
 | `cil_full_ep50_tables.md` | all tables of the five-task 50-epoch pilot |
 | `cil_full_ep50_epochs_cil.png`, `cil_full_ep50_epochs_til.png` | 50-epoch class- and task-incremental learning curves across 5 tasks |
 | `cil_full_ep50_avg_cil.png`, `cil_full_ep50_avg_til.png` | average CIL and TIL accuracy per stage at 50 epochs |
-| `cil_model_size_ep50_report.md` | Round 1 model-size sweep (ViT-Base / Small / Tiny, Random vs GPM 0.95 at 50 epochs) |
-| `cil_vit_small_ep50_tables.md`, `cil_vit_tiny_ep50_tables.md` | all Round 1 tables for ViT-Small (`pca_rank=25`) and ViT-Tiny (`pca_rank=13`) |
-| `cil_vit_small_ep50_*.png`, `cil_vit_tiny_ep50_*.png` | 50-epoch CIL/TIL learning curves and stage averages for ViT-Small and ViT-Tiny |
+| `cil_model_size_ep50_report.md` | Model-size sweep (ViT-Base / Small / Tiny at 50 epochs, global & class-balanced, with/without GPM 0.95) |
+| `cil_vit_small_ep50_tables.md`, `cil_vit_tiny_ep50_tables.md` | full 8-chain tables for ViT-Small (`pca_rank=25`) and ViT-Tiny (`pca_rank=13`) |
+| `cil_vit_small_ep50_*.png`, `cil_vit_tiny_ep50_*.png` | 8-chain 50-epoch CIL/TIL learning curves and stage averages for ViT-Small and ViT-Tiny |
 
 The reports name the branches the runs were made on (`gpm-test`, `cil-test`,
 `zihan-explore-gpm-cil`); this branch contains all three. The raw results

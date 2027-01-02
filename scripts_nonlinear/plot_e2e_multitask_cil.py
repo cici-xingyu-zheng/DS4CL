@@ -459,8 +459,9 @@ def main():
         ax.set_xlabel("Number of tasks learned")
         ax.set_ylabel(f"Average {name} test accuracy\nover the tasks learned so far")
         ax.set_ylim(max(0.0, min(0.55, min_lo)), 1.01)
-        ax.legend(loc="lower left", fontsize=10.5, frameon=True, facecolor="white",
-                  framealpha=0.9)
+        ax.legend(loc="lower left", fontsize=9.0 if len(chains) > 5 else 10.5,
+                  ncol=2 if len(chains) > 5 else 1,
+                  frameon=True, facecolor="white", framealpha=0.92)
         f = out_dir / f"{args.prefix}_avg_{key}.png"
         fig.savefig(f, dpi=200, bbox_inches="tight")
         plt.close(fig)
