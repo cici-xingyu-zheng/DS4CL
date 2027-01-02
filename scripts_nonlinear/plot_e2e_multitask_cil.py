@@ -427,6 +427,7 @@ def main():
     for k, key, name in (("acc_cil", "cil", "class-incremental"),
                          ("acc_til", "til", "task-incremental")):
         fig, ax = plt.subplots(figsize=(7.4, 5.2), constrained_layout=True)
+        min_lo = 0.55
         for z, (label, color, m) in enumerate(chains):
             series = [(acc, k, "-", 2.0, label)]
             if has_shared:
@@ -434,6 +435,7 @@ def main():
             for d, kk, ls, lw, lab in series:
                 ms = [mean_sem(avg_after(d, kk, s).xs(m, level="method")) for s in stages]
                 mu, se = np.array([v[0] for v in ms]), np.array([v[1] for v in ms])
+                min_lo = min(min_lo, float(np.min(mu - se)) - 0.04)
                 if ls == "-":
                     ax.fill_between(stages, mu - se, mu + se, color=color, alpha=0.18, lw=0)
                 ax.plot(stages, mu, ls, color=color, lw=lw, marker="o",
@@ -444,7 +446,7 @@ def main():
         ax.set_xticks(stages)
         ax.set_xlabel("Number of tasks learned")
         ax.set_ylabel(f"Average {name} test accuracy\nover the tasks learned so far")
-        ax.set_ylim(0.55, 1.01)
+        ax.set_ylim(max(0.0, min(0.55, min_lo)), 1.01)
         ax.legend(loc="lower left", fontsize=10.5, frameon=True, facecolor="white",
                   framealpha=0.9)
         f = out_dir / f"{args.prefix}_avg_{key}.png"
