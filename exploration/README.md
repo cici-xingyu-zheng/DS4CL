@@ -96,11 +96,11 @@ trained only on its own task.
 | `cil_mixed_quota_report.md` | Step 4 mixed high/low-novelty quota causal intervention: setup and findings |
 | `cil_mixed_quota_tables.md` | all Step 4 dose-response and paired tables (epochs 15 and 50) |
 | `cil_mixed_quota_ep50.png`, `cil_mixed_quota_ep15.png` | Q1 recovery, shift-invariant Q1 vs Q4 AUROC, stability–plasticity trajectory and bias/gradient retention |
-| `cil_full_ep50_report.md` | five-task 50-epoch convergence and long-horizon GPM leakage pilot (10 sequences) |
-| `cil_full_ep50_tables.md` | all tables of the five-task 50-epoch pilot |
-| `cil_full_ep50_epochs_cil.png`, `cil_full_ep50_epochs_til.png` | 50-epoch class- and task-incremental learning curves across 5 tasks |
-| `cil_full_ep50_avg_cil.png`, `cil_full_ep50_avg_til.png` | average CIL and TIL accuracy per stage at 50 epochs |
-| `cil_model_size_ep50_report.md` | Model-size sweep (ViT-Base / Small / Tiny at 50 epochs, global & class-balanced, with/without GPM 0.95) |
+| `cil_full_ep50_report.md` | five-task 50-epoch ViT-Base convergence, GPM leakage and class-balanced chains (10 sequences, 8 chains) |
+| `cil_full_ep50_tables.md` | full 8-chain tables of the five-task 50-epoch ViT-Base run |
+| `cil_full_ep50_epochs_cil.png`, `cil_full_ep50_epochs_til.png` | 8-chain 50-epoch class- and task-incremental learning curves on ViT-Base |
+| `cil_full_ep50_avg_cil.png`, `cil_full_ep50_avg_til.png` | 8-chain average CIL and TIL accuracy per stage on ViT-Base |
+| `cil_model_size_ep50_report.md` | Complete 3-capacity × 8-chain sweep (ViT-Base / Small / Tiny at 50 epochs, global & class-balanced, with/without GPM 0.95) |
 | `cil_vit_small_ep50_tables.md`, `cil_vit_tiny_ep50_tables.md` | full 8-chain tables for ViT-Small (`pca_rank=25`) and ViT-Tiny (`pca_rank=13`) |
 | `cil_vit_small_ep50_*.png`, `cil_vit_tiny_ep50_*.png` | 8-chain 50-epoch CIL/TIL learning curves and stage averages for ViT-Small and ViT-Tiny |
 
