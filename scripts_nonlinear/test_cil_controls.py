@@ -70,6 +70,21 @@ class ClassControlTests(unittest.TestCase):
         self.assertGreater(snap["mse_task1"], 0.0)
         self.assertGreater(snap["mse_current"], 0.0)
 
+    def test_parse_chain_balanced_gpm(self):
+        from run_e2e_multitask_proj import parse_chain
+        c1 = parse_chain("gpm_0.95")
+        self.assertEqual((c1.select, c1.balanced, c1.eps), ("random", False, 0.95))
+        c2 = parse_chain("novelty_gpm_0.95")
+        self.assertEqual((c2.select, c2.balanced, c2.eps), ("novelty", False, 0.95))
+        c3 = parse_chain("random_bal_gpm_0.95")
+        self.assertEqual((c3.select, c3.balanced, c3.eps), ("random", True, 0.95))
+        c4 = parse_chain("novelty_bal_gpm_0.95")
+        self.assertEqual((c4.select, c4.balanced, c4.eps), ("novelty", True, 0.95))
+        c5 = parse_chain("residual_bal_gpm_0.90")
+        self.assertEqual((c5.select, c5.balanced, c5.eps), ("residual", True, 0.90))
+        with self.assertRaises(SystemExit):
+            parse_chain("bogus_bal_gpm_0.95")
+
     def test_paired_training_without_downloads(self):
         torch.manual_seed(0)
         net = Net(None, 8, 25)

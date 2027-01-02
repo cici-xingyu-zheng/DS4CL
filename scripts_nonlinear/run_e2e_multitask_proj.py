@@ -97,7 +97,8 @@ import torch.nn.functional as F
 from src.utils import set_seed, append_rows_to_csv, log
 from src.subspace import compute_pca, estimate_rho_a
 from src.scores import compute_novelty_norms
-from src.selection import select_random, select_topk
+from src.selection import (select_random, select_random_per_class,
+                           select_topk, select_topk_per_class)
 from run_e2e_sweep import Net, pick_device, amp, batched, accuracy, train, task_subset
 from run_e2e_multitask import (make_sequences, past_basis, header, class_targets,
                                class_metrics, class_epoch_eval)
@@ -291,16 +292,21 @@ def check_toy(lines):
 def parse_chain(name: str) -> SimpleNamespace:
     """Chain description from its name: how the training subset is selected,
     the gpm threshold (None: no gpm), whether the unprotected parameters are
-    frozen, and whether only the readout is projected."""
+    frozen, whether only the readout is projected, and whether selection is
+    stratified per class (``*_bal_gpm_<eps>``)."""
     if name == "proj_head":
-        return SimpleNamespace(name=name, select="random", eps=None, freeze=False, head=True)
+        return SimpleNamespace(name=name, select="random", balanced=False, eps=None, freeze=False, head=True)
     if name == "freeze_only":
-        return SimpleNamespace(name=name, select="random", eps=None, freeze=True, head=False)
+        return SimpleNamespace(name=name, select="random", balanced=False, eps=None, freeze=True, head=False)
     select, _, rest = name.rpartition("gpm_")
     select = select.rstrip("_") or "random"
+    balanced = select.endswith("_bal")
+    if balanced:
+        select = select[:-len("_bal")]
     if select not in ("random", "novelty", "residual") or not rest:
         raise SystemExit(f"unknown chain '{name}'")
-    return SimpleNamespace(name=name, select=select, eps=float(rest), freeze=True, head=False)
+    return SimpleNamespace(name=name, select=select, balanced=balanced,
+                           eps=float(rest), freeze=True, head=False)
 
 
 def load_reuse(path):
@@ -327,7 +333,8 @@ def parse_args():
     p.add_argument("--chains", nargs="+",
                    default=["proj_head", "gpm_0.90", "gpm_0.95", "gpm_0.99"],
                    help="proj_head, gpm_<eps>, freeze_only, novelty_gpm_<eps>, "
-                        "residual_gpm_<eps>")
+                        "residual_gpm_<eps>, random_bal_gpm_<eps>, novelty_bal_gpm_<eps>, "
+                        "residual_bal_gpm_<eps>")
     p.add_argument("--reuse", default=None,
                    help="main CSV of an earlier run: chains found there are copied, not rerun")
     p.add_argument("--gpm-images", type=int, default=300)
@@ -454,11 +461,12 @@ def main():
         acc_rows, ep_rows, rank_rows = [], [], []
         ep_rows += epoch_rows(TASK1_MARKER, 1, hist1, 1)
 
-        def random_subset(stage):
-            """The training subset and seed of the ``random`` chain at this stage."""
+        def random_subset(stage, balanced=False):
+            """The training subset and seed of the ``random`` (or ``random_bal``) chain at this stage."""
             X, y, Y = train_sets[stage - 1]
             step_seed = args.seed + stage - 2
-            idx = select_random(len(X), max(1, int(args.budget * len(X))), seed=step_seed)
+            idx = (select_random_per_class(y.cpu(), args.budget, seed=step_seed)
+                   if balanced else select_random(len(X), max(1, int(args.budget * len(X))), seed=step_seed))
             idx = idx.to(device)
             return X[idx], y[idx], Y[idx], step_seed
 
@@ -537,7 +545,7 @@ def main():
 
             for stage in range(2, T + 1):
                 if chain.select == "random":
-                    Xs, ys, Ys, step_seed = random_subset(stage)
+                    Xs, ys, Ys, step_seed = random_subset(stage, balanced=chain.balanced)
                 else:
                     # Scores of run_e2e_multitask.py, from this chain's current model.
                     X, y, Y = train_sets[stage - 1]
@@ -551,7 +559,9 @@ def main():
                     else:
                         score = compute_novelty_norms(Fx, past_basis(bases))
                     score = score / torch.sum(Fx ** 2, dim=1).clamp_min(1e-12)
-                    idx = select_topk(score, max(1, int(args.budget * len(X)))).to(device)
+                    idx = (select_topk_per_class(score, y.cpu(), args.budget)
+                           if chain.balanced
+                           else select_topk(score, max(1, int(args.budget * len(X))))).to(device)
                     Xs, ys, Ys = X[idx], y[idx], Y[idx]
                 hook = Projector()
                 if chain.head:

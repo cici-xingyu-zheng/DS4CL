@@ -42,12 +42,24 @@ from plot_e2e_multitask_proj import TASK1_MARKER, KEYS, mean_sem, per_stage, dra
 CHAINS = [
     ("Random", "#808080", "random"),
     ("Novelty", "#0072B2", "score_c_norm"),
+    ("Bal. random", "#B0B0B0", "random_bal"),
+    ("Bal. novelty", "#56B4E9", "score_c_norm_bal"),
     ("Residual", "#D55E00", "score_a_norm"),
     ("GPM 0.95", "#A45BC0", "gpm_0.95"),
     ("Novelty + GPM 0.95", "#003A5D", "novelty_gpm_0.95"),
+    ("Bal. random + GPM 0.95", "#CC79A7", "random_bal_gpm_0.95"),
+    ("Bal. novelty + GPM 0.95", "#009E73", "novelty_bal_gpm_0.95"),
 ]
-PAIRS = [("score_c_norm", "random"), ("score_a_norm", "random"), ("gpm_0.95", "random"),
-         ("novelty_gpm_0.95", "gpm_0.95")]
+PAIRS = [
+    ("score_c_norm", "random"),
+    ("score_c_norm_bal", "random_bal"),
+    ("score_a_norm", "random"),
+    ("gpm_0.95", "random"),
+    ("novelty_gpm_0.95", "gpm_0.95"),
+    ("novelty_bal_gpm_0.95", "random_bal_gpm_0.95"),
+    ("novelty_bal_gpm_0.95", "gpm_0.95"),
+    ("novelty_bal_gpm_0.95", "novelty_gpm_0.95"),
+]
 KINDS = [("acc_cil", "class-incremental"), ("acc_til", "task-incremental")]
 
 
@@ -93,7 +105,7 @@ def main():
                              if same else "DIFFER: "
                              + ", ".join(f"{c} {(t1[c] - t1[c + '_b']).abs().max():.2e}" for c in cols)),
            ""]
-    s1 = acc[(acc["stage"] == 1) & (acc["method"] == "random")]
+    s1 = acc[(acc["stage"] == 1) & (acc["method"] == chains[0][2])]
     md += [f"After task 1: class-incremental accuracy {fmt(s1['acc_cil'])}, "
            f"task-incremental {fmt(s1['acc_til'])} (the same by construction with one task).", ""]
 
